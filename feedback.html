@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feedback — Aprender com Blocos</title>
+<meta name="description" content="Send your feedback and suggestions for the Aprender com Blocos coding puzzles.">
+<style>
+  :root{
+    --bg:#eef4fb; --panel:#ffffff; --ink:#15304a; --muted:#5b7089;
+    --line:#d7e2f0; --accent:#2f80ed; --accent-dark:#1f63c4;
+    --radius:16px; --shadow:0 12px 32px rgba(21,48,74,.14);
+  }
+  *{box-sizing:border-box}
+  body{margin:0; min-height:100vh; display:flex; flex-direction:column;
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; color:var(--ink);
+    background:radial-gradient(900px 400px at 80% -10%,rgba(142,92,247,.18),transparent),
+               linear-gradient(135deg,#eef4fb,#e7edfb);}
+  a{color:var(--accent); text-decoration:none}
+
+  .topbar{display:flex; justify-content:space-between; align-items:center; padding:1rem 1.2rem; max-width:1040px; width:100%; margin:0 auto}
+  .topbar .home{color:var(--muted); border:1px solid var(--line); background:#fff; padding:.35rem .8rem; border-radius:999px; font-size:.9rem}
+  .langsel{font:inherit; font-size:.85rem; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:999px; padding:.3rem .8rem; cursor:pointer}
+
+  main{flex:1; display:flex; align-items:center; justify-content:center; padding:1rem 1.2rem 3rem}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow);
+    max-width:520px; width:100%; padding:2.6rem 2rem; text-align:center;
+  }
+  .card .ico{font-size:3.4rem; line-height:1}
+  .card h1{margin:.6rem 0 .6rem; font-size:clamp(1.5rem,4vw,2rem)}
+  .card p{color:var(--muted); font-size:1.08rem; margin:0 0 1.6rem}
+  .email{
+    display:inline-flex; align-items:center; gap:.5rem; font-weight:700; font-size:1.05rem;
+    background:var(--accent); color:#fff; padding:.9rem 1.5rem; border-radius:12px; word-break:break-all;
+    transition:background .15s;
+  }
+  .email:hover{background:var(--accent-dark); color:#fff}
+
+  footer{text-align:center; color:var(--muted); padding:1.5rem 1.2rem 2rem; font-size:.9rem}
+  footer a{color:var(--accent); font-weight:600}
+  footer a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <a class="home" href="index.html" data-i18n="homeNav">🏠 Home</a>
+    <select id="lang" class="langsel" aria-label="Language / Idioma">
+      <option value="en">🌐 English</option>
+      <option value="pt">🌐 Português</option>
+    </select>
+  </div>
+
+  <main>
+    <div class="card">
+      <div class="ico">💌</div>
+      <h1 data-i18n="title">Feedback &amp; Suggestions</h1>
+      <p data-i18n="intro">We'd love to hear what you think! This site doesn't have a contact form yet, so please send your feedback and suggestions by email to:</p>
+      <a class="email" href="mailto:info@aprendercomblocos.pt?subject=Feedback%20%E2%80%94%20Aprender%20com%20Blocos">✉️ info@aprendercomblocos.pt</a>
+      <p style="margin:1.6rem 0 0"><a href="index.html" data-i18n="back">← Back to the puzzles</a></p>
+    </div>
+  </main>
+
+  <footer data-i18n="footer">Made with ❤️ by P3dr0mpp with <a href="https://claude.ai" target="_blank" rel="noopener">Claude.ai</a></footer>
+
+<script>
+(function(){
+  "use strict";
+  const I18N = {
+    en: {
+      docTitle:'Feedback — Aprender com Blocos',
+      homeNav:'🏠 Home',
+      title:'Feedback & Suggestions',
+      intro:"We'd love to hear what you think! This site doesn't have a contact form yet, so please send your feedback and suggestions by email to:",
+      back:'← Back to the puzzles',
+      footer:'Made with ❤️ by P3dr0mpp with <a href="https://claude.ai" target="_blank" rel="noopener">Claude.ai</a>'
+    },
+    pt: {
+      docTitle:'Comentários — Aprender com Blocos',
+      homeNav:'🏠 Início',
+      title:'Comentários e Sugestões',
+      intro:'Adorávamos saber a tua opinião! Este site ainda não tem formulário de contacto, por isso envia os teus comentários e sugestões por email para:',
+      back:'← Voltar aos puzzles',
+      footer:'Feito com ❤️ por P3dr0mpp com <a href="https://claude.ai" target="_blank" rel="noopener">Claude.ai</a>'
+    }
+  };
+  const sel = document.getElementById('lang');
+  function applyLang(lang){
+    const d = I18N[lang] || I18N.en;
+    document.documentElement.lang = lang;
+    document.title = d.docTitle;
+    document.querySelectorAll('[data-i18n]').forEach(el=>{ const k=el.getAttribute('data-i18n'); if(d[k]!=null) el.innerHTML=d[k]; });
+    try{ localStorage.setItem('lang', lang); }catch(_){}
+    sel.value = I18N[lang] ? lang : 'en';
+  }
+  sel.addEventListener('change', e=> applyLang(e.target.value));
+  let saved; try{ saved = localStorage.getItem('lang'); }catch(_){}
+  applyLang(saved || ((navigator.language||'').toLowerCase().startsWith('pt') ? 'pt' : 'en'));
+})();
+</script>
+</body>
+</html>
