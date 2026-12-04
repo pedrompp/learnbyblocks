@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leaping Frogs — Build the Algorithm</title>
+<style>
+  :root{
+    --bg:#eef4fb; --panel:#ffffff; --ink:#15304a; --muted:#5b7089;
+    --line:#d7e2f0; --accent:#2f80ed; --accent-dark:#1f63c4;
+    --green:#38b26b; --green-d:#2a8c53; --orange:#f09040; --orange-d:#c9712a;
+    --radius:14px; --shadow:0 10px 28px rgba(21,48,74,.12);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(180deg,#f6fafe,var(--bg)); color:var(--ink); min-height:100vh;
+  }
+  header.top{
+    text-align:center; padding:1.4rem 1rem .6rem;
+  }
+  header.top h1{margin:0; font-size:clamp(1.5rem,3vw,2.1rem)}
+  header.top p{margin:.3rem 0 0; color:var(--muted)}
+  .puznav{display:flex; gap:.6rem; justify-content:center; margin:.6rem 0 0; flex-wrap:wrap}
+  .puznav a{font-size:.9rem; text-decoration:none; color:var(--muted); border:1px solid var(--line); padding:.3rem .8rem; border-radius:999px}
+  .puznav a.here{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .langrow{margin-top:.6rem}
+  .langsel{font:inherit; font-size:.85rem; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:999px; padding:.3rem .8rem; cursor:pointer}
+  .wrap{max-width:1080px; margin:0 auto; padding:1rem 1.2rem 3rem}
+
+  /* ---- Board (top) ---- */
+  .board-panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:1.4rem 1.6rem 1rem; margin-bottom:1.2rem;
+  }
+  .board-head{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem}
+  .board-head .goal{color:var(--muted); font-size:.95rem}
+  .counter{font-weight:700}
+  .counter .n{color:var(--accent); font-size:1.3rem}
+  .board{
+    position:relative; height:96px; margin:0 auto; max-width:760px;
+  }
+  .slots{position:absolute; inset:0; display:flex}
+  .slot{
+    flex:1; display:flex; align-items:center; justify-content:center;
+  }
+  .slot .pad{
+    width:72%; aspect-ratio:1; border:2px dashed var(--line); border-radius:50%;
+    background:#f7fbff;
+  }
+  .nums{display:flex; margin-top:.3rem}
+  .nums span{flex:1; text-align:center; color:var(--muted); font-size:.85rem; font-weight:600}
+  .frog{
+    position:absolute; top:50%; width:11%; aspect-ratio:1;
+    left:calc(var(--i) * (100% / 7) + 1.6%);
+    transform:translateY(-50%);
+    display:flex; align-items:center; justify-content:center; flex-direction:column;
+    border-radius:50%; color:#fff; font-weight:800;
+    box-shadow:0 6px 14px rgba(21,48,74,.25); transition:left .4s ease;
+    user-select:none; text-shadow:0 1px 2px rgba(0,0,0,.25);
+  }
+  .frog .fnum{font-size:1.5rem; line-height:1}
+  .frog .arrow{font-size:.75rem; line-height:1; margin-top:1px; opacity:.9}
+  .frog.L{background:radial-gradient(circle at 35% 30%,#5fd08c,var(--green)); border:2px solid var(--green-d)}
+  .frog.R{background:radial-gradient(circle at 35% 30%,#ffb066,var(--orange)); border:2px solid var(--orange-d)}
+  @keyframes hop{0%{transform:translateY(-50%)}50%{transform:translateY(-150%)}100%{transform:translateY(-50%)}}
+  .frog.hop{animation:hop .4s ease}
+  .frog.bad{outline:4px solid #e24c4c; outline-offset:2px}
+
+  /* ---- Main grid: workspace + palette ---- */
+  .app{display:grid; grid-template-columns:1fr 230px; gap:1.2rem}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow)}
+  .panel h2{margin:0; padding:.9rem 1.1rem; font-size:1rem; border-bottom:1px solid var(--line)}
+
+  /* workspace */
+  .workspace .drop{
+    min-height:260px; padding:1rem; display:flex; flex-direction:column; gap:.55rem;
+  }
+  .workspace .drop.empty-hint{align-items:center; justify-content:center; text-align:center; color:var(--muted)}
+  .workspace.dragover .drop{background:#eef6ff}
+  .step{
+    display:flex; align-items:center; gap:.6rem; background:#f3f8ff;
+    border:1px solid #cfe0f6; border-left:5px solid var(--accent);
+    border-radius:10px; padding:.55rem .7rem; cursor:grab;
+  }
+  .step.gf{border-left-color:var(--green)}
+  .step.of{border-left-color:var(--orange)}
+  .step.run{background:#fff6e6; border-left-color:#333}
+  .step .idx{color:var(--muted); font-weight:700; min-width:1.4rem}
+  .step .lbl{flex:1; font-weight:600}
+  .step .x{border:0; background:#e8f0fb; color:var(--muted); border-radius:6px; width:26px; height:26px; cursor:pointer; font-size:1rem}
+  .step .x:hover{background:#ffe0e0; color:#c0392b}
+  .step .mv{border:0; background:#e8f0fb; color:var(--muted); border-radius:6px; width:26px; height:26px; cursor:pointer; font-size:.95rem; line-height:1}
+  .step .mv:hover:not(:disabled){background:#d5e6fb; color:var(--ink)}
+  .step .mv:disabled{opacity:.3; cursor:default}
+  .block{touch-action:manipulation}
+
+  /* palette */
+  .palette .blocks{padding:1rem; display:flex; flex-direction:column; gap:.55rem}
+  .block{
+    background:var(--accent); color:#fff; border-radius:10px; padding:.6rem .8rem;
+    font-weight:700; text-align:center; cursor:grab; border:0;
+    box-shadow:0 4px 10px rgba(47,128,237,.3); transition:transform .1s;
+  }
+  .block:active{cursor:grabbing; transform:scale(.97)}
+  .block.g{background:var(--green); box-shadow:0 4px 10px rgba(56,178,107,.3)}
+  .block.o{background:var(--orange); box-shadow:0 4px 10px rgba(240,144,64,.3)}
+  .palette .hint{padding:0 1rem 1rem; color:var(--muted); font-size:.82rem}
+
+  /* controls */
+  .controls{
+    display:flex; gap:.7rem; flex-wrap:wrap; margin-top:1.2rem; align-items:center;
+  }
+  .btn{
+    border:0; border-radius:10px; padding:.7rem 1.3rem; font-weight:700; font-size:.95rem; cursor:pointer;
+    background:#e6eefb; color:var(--ink);
+  }
+  .btn:hover{filter:brightness(.97)}
+  .btn.play{background:var(--green); color:#fff}
+  .btn.step{background:var(--accent); color:#fff}
+  .btn.solve{background:#8e5cf7; color:#fff}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  .resets{margin-left:auto; color:var(--muted); font-size:.9rem; font-weight:600}
+  .credit{text-align:center; color:var(--muted); font-size:.85rem; padding:2rem 1rem 2.5rem}
+  .credit a{color:var(--accent); text-decoration:none; font-weight:600}
+  .credit a:hover{text-decoration:underline}
+
+  .msg{margin-top:1rem; padding:.9rem 1.1rem; border-radius:10px; font-weight:600; display:none}
+  .msg.show{display:block}
+  .msg.ok{background:#e7f8ee; color:var(--green-d); border:1px solid #bce9cd}
+  .msg.err{background:#fdecec; color:#c0392b; border:1px solid #f6c9c9}
+  .msg.info{background:#eef4fb; color:var(--muted); border:1px solid var(--line)}
+
+  @media(max-width:760px){
+    .app{grid-template-columns:1fr}
+    .palette .blocks{flex-direction:row; flex-wrap:wrap}
+    .block{flex:1; min-width:70px}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1 data-i18n="h1">🐸 Leaping Frogs</h1>
+  <p data-i18n="sub">Build an algorithm from blocks, then press <strong>Play</strong> to swap the frogs!</p>
+  <nav class="puznav">
+    <a href="puzzles.html" data-i18n="homeNav">🏠 Home</a>
+    <a href="frogs.html" class="here">🐸 Frogs</a>
+    <a href="river.html">🚣 River</a>
+    <a href="hanoi.html">🗼 Hanoi</a>
+    <a href="water.html">💧 Water</a>
+    <a href="robot.html">🤖 Robot</a>
+  </nav>
+  <div class="langrow">
+    <select id="lang" class="langsel" aria-label="Language / Idioma">
+      <option value="en">🌐 English</option>
+      <option value="pt">🌐 Português</option>
+    </select>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ===== TOP: BOARD ===== -->
+  <div class="board-panel">
+    <div class="board-head">
+      <span class="goal" data-i18n="goal">Goal: 🟢 green frogs move <strong>right</strong>, 🟠 orange move <strong>left</strong> — slide into a gap or hop over one frog. Can you solve it in 15 moves?</span>
+      <span class="counter"><span data-i18n="moves">Moves</span>: <span class="n" id="count">0</span></span>
+    </div>
+    <div class="board" id="board">
+      <div class="slots">
+        <div class="slot"><div class="pad"></div></div>
+        <div class="slot"><div class="pad"></div></div>
+        <div class="slot"><div class="pad"></div></div>
+        <div class="slot"><div class="pad"></div></div>
+        <div class="slot"><div class="pad"></div></div>
+        <div class="slot"><div class="pad"></div></div>
+        <div class="slot"><div class="pad"></div></div>
+      </div>
+      <!-- frogs injected by JS -->
+    </div>
+  </div>
+
+  <!-- ===== MAIN: WORKSPACE + PALETTE ===== -->
+  <div class="app">
+    <div class="panel workspace" id="workspace">
+      <h2 data-i18n="yourAlg">Your Algorithm</h2>
+      <div class="drop" id="drop"></div>
+    </div>
+
+    <div class="panel palette">
+      <h2 data-i18n="blocks">Blocks</h2>
+      <div class="blocks" id="palette">
+        <button class="block g" draggable="true" data-frog="1">Move&nbsp;1</button>
+        <button class="block g" draggable="true" data-frog="2">Move&nbsp;2</button>
+        <button class="block g" draggable="true" data-frog="3">Move&nbsp;3</button>
+        <button class="block o" draggable="true" data-frog="4">Move&nbsp;4</button>
+        <button class="block o" draggable="true" data-frog="5">Move&nbsp;5</button>
+        <button class="block o" draggable="true" data-frog="6">Move&nbsp;6</button>
+      </div>
+      <p class="hint" data-i18n="hint">Tap a block (or drag it) to add it to your algorithm. "Move&nbsp;3" means: move frog&nbsp;number&nbsp;3. It slides or hops automatically — if it can't, you'll get a hint!</p>
+    </div>
+  </div>
+
+  <!-- ===== CONTROLS ===== -->
+  <div class="controls">
+    <button class="btn play" id="btnPlay" data-i18n="play">▶ Play</button>
+    <button class="btn step" id="btnStep" data-i18n="step">Step</button>
+    <button class="btn" id="btnResetBoard" data-i18n="reset">↺ Reset Frogs</button>
+    <button class="btn" id="btnClear" data-i18n="clear">🗑 Clear Blocks</button>
+    <button class="btn solve" id="btnSolve" style="display:none" data-i18n="solve">💡 Show Solution</button>
+    <span class="resets"><span data-i18n="resets">Resets</span>: <span id="resetNum">0</span></span>
+  </div>
+
+  <div class="msg" id="msg"></div>
+
+  <footer class="credit">Made with ❤️ by P3dr0mpp with <a href="https://claude.ai" target="_blank" rel="noopener">Claude.ai</a></footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  // Board stores which FROG (id 1-6) sits in each slot, or null for the gap.
+  const START    = [1,2,3,null,4,5,6];          // 1-3 green (move right), 4-6 orange (move left)
+  const GOALTYPE = ['R','R','R',null,'L','L','L'];
+  const TYPE = id => id==null ? null : (id<=3 ? 'L' : 'R');
+
+  const SOLUTION = [3,4,5,3,2,1,4,5,6,3,2,1,5,6,1];   // a verified 15-move answer
+  const SOLVE_AFTER = 10;                             // resets before the hint appears
+
+  /* ---------- Translations ---------- */
+  const I18N = {
+    en: {
+      docTitle:'Leaping Frogs — Build the Algorithm',
+      h1:'🐸 Leaping Frogs',
+      sub:'Build an algorithm from blocks, then press <strong>Play</strong> to swap the frogs!',
+      homeNav:'🏠 Home',
+      goal:'Goal: 🟢 green frogs move <strong>right</strong>, 🟠 orange move <strong>left</strong> — slide into a gap or hop over one frog. Can you solve it in 15 moves?',
+      moves:'Moves', yourAlg:'Your Algorithm', blocks:'Blocks',
+      hint:'Tap a block (or drag it) to add it to your algorithm. “Move 3” means: move frog number 3. It slides or hops automatically — if it can’t, you’ll get a hint!',
+      play:'▶ Play', step:'Step', reset:'↺ Reset Frogs', clear:'🗑 Clear Blocks', solve:'💡 Show Solution', resets:'Resets',
+      moveBlock:n=>'Move '+n, moveFrog:n=>'Move frog '+n,
+      emptyHint:'👆 Tap a "Move" block (or drag it here) to build your solution',
+      addFirst:'Add some blocks first!',
+      cantMovePlay:(s,f)=>'⛔ Step '+s+': frog '+f+" can't move right now. Fix your algorithm and try again!",
+      cantMoveStep:(s,f)=>'⛔ Step '+s+': frog '+f+' cannot move. Fix the block.',
+      solvedPlay:n=>'🎉 Solved in '+n+' move'+(n===1?'':'s')+'! The frogs have swapped sides.',
+      notSwapped:"Program finished, but the frogs aren't fully swapped yet. Keep experimenting! 🐸",
+      solvedStep:'🎉 Solved! Nicely stepped through.',
+      endNotSolved:'Reached the end — not solved yet. Keep going!',
+      endOfProg:'End of program. Press Reset Frogs to run again.'
+    },
+    pt: {
+      docTitle:'Rãs Saltitantes — Constrói o Algoritmo',
+      h1:'🐸 Rãs Saltitantes',
+      sub:'Constrói um algoritmo com blocos e depois carrega em <strong>Play</strong> para trocar as rãs!',
+      homeNav:'🏠 Início',
+      goal:'Objetivo: as rãs 🟢 verdes movem-se para a <strong>direita</strong>, as 🟠 cor de laranja para a <strong>esquerda</strong> — desliza para um espaço vazio ou salta por cima de uma rã. Consegues resolver em 15 movimentos?',
+      moves:'Movimentos', yourAlg:'O Teu Algoritmo', blocks:'Blocos',
+      hint:'Toca num bloco (ou arrasta-o) para o adicionar ao teu algoritmo. “Mover 3” significa: mover a rã número 3. Ela desliza ou salta automaticamente — se não puder, recebes uma dica!',
+      play:'▶ Play', step:'Passo', reset:'↺ Reiniciar Rãs', clear:'🗑 Limpar Blocos', solve:'💡 Ver Solução', resets:'Reinícios',
+      moveBlock:n=>'Mover '+n, moveFrog:n=>'Mover rã '+n,
+      emptyHint:'👆 Toca num bloco "Mover" (ou arrasta-o para aqui) para construir a tua solução',
+      addFirst:'Adiciona alguns blocos primeiro!',
+      cantMovePlay:(s,f)=>'⛔ Passo '+s+': a rã '+f+' não se pode mover agora. Corrige o teu algoritmo e tenta outra vez!',
+      cantMoveStep:(s,f)=>'⛔ Passo '+s+': a rã '+f+' não se pode mover. Corrige o bloco.',
+      solvedPlay:n=>'🎉 Resolvido em '+n+' movimento'+(n===1?'':'s')+'! As rãs trocaram de lado.',
+      notSwapped:'O programa terminou, mas as rãs ainda não trocaram todas de lado. Continua a experimentar! 🐸',
+      solvedStep:'🎉 Resolvido! Bem feito, passo a passo.',
+      endNotSolved:'Chegaste ao fim — ainda não está resolvido. Continua!',
+      endOfProg:'Fim do programa. Carrega em Reiniciar Rãs para correr outra vez.'
+    }
+  };
+  let LANG = 'en';
+  let T = I18N.en;
+
+  let board = START.slice();
+  let program = [];           // list of frog ids to move, in order
+  let frogAt = {};            // slot index -> frog DOM element
+  let running = false;
+  let resetCount = 0;
+
+  const boardEl = document.getElementById('board');
+  const dropEl  = document.getElementById('drop');
+  const countEl = document.getElementById('count');
+  const msgEl   = document.getElementById('msg');
+
+  /* ---------- Board rendering ---------- */
+  function buildFrogs(){
+    // remove old frog elements
+    boardEl.querySelectorAll('.frog').forEach(f=>f.remove());
+    frogAt = {};
+    board = START.slice();
+    board.forEach((id,i)=>{
+      if(!id) return;
+      const t = TYPE(id);                      // 1,2,3 = green (L) · 4,5,6 = orange (R)
+      const el = document.createElement('div');
+      el.className = 'frog ' + t;
+      el.style.setProperty('--i', i);
+      el.innerHTML = '<span class="fnum">' + id + '</span><span class="arrow">' + (t==='L'?'▶':'◀') + '</span>';
+      boardEl.appendChild(el);
+      frogAt[i] = el;
+    });
+    setCount(0);
+  }
+  function placeFrog(el,i){ el.style.setProperty('--i', i); }
+
+  /* ---------- Puzzle engine ---------- */
+  // Given a FROG id, work out where it is and whether it can move.
+  function tryMove(b, frogId){
+    const pos = b.indexOf(frogId);
+    if(pos<0) return null;
+    const dir = TYPE(frogId)==='L' ? 1 : -1;
+    const slide = pos + dir;
+    if(slide>=0 && slide<b.length && b[slide]===null)
+      return {from:pos, to:slide, kind:'slide'};
+    const mid = pos + dir, jump = pos + 2*dir;
+    if(jump>=0 && jump<b.length && b[jump]===null && b[mid]!==null)
+      return {from:pos, to:jump, kind:'jump'};
+    return null;
+  }
+  // Solved when each slot holds the right COLOUR (frog order within a colour can't change).
+  function isWin(b){ return b.every((v,i)=> GOALTYPE[i]===null ? v===null : TYPE(v)===GOALTYPE[i]); }
+
+  /* ---------- Animation ---------- */
+  function animate(mv){
+    const el = frogAt[mv.from];
+    delete frogAt[mv.from];
+    frogAt[mv.to] = el;
+    if(mv.kind==='jump'){ el.classList.add('hop'); setTimeout(()=>el.classList.remove('hop'),400); }
+    placeFrog(el, mv.to);
+  }
+  const wait = ms => new Promise(r=>setTimeout(r,ms));
+
+  /* ---------- Program rendering ---------- */
+  function renderProgram(running_idx=-1){
+    dropEl.innerHTML = '';
+    if(program.length===0){
+      dropEl.classList.add('empty-hint');
+      dropEl.innerHTML = '<div>'+T.emptyHint+'</div>';
+      return;
+    }
+    dropEl.classList.remove('empty-hint');
+    program.forEach((fid,i)=>{
+      const step = document.createElement('div');
+      step.className = 'step ' + (TYPE(fid)==='L'?'gf':'of') + (i===running_idx?' run':'');
+      step.draggable = true;
+      step.dataset.index = i;
+      step.innerHTML =
+        '<span class="idx">'+(i+1)+'</span>'+
+        '<span class="lbl">'+T.moveFrog(fid)+'</span>'+
+        '<button class="mv" title="Move up" data-up="'+i+'"'+(i===0?' disabled':'')+'>↑</button>'+
+        '<button class="mv" title="Move down" data-down="'+i+'"'+(i===program.length-1?' disabled':'')+'>↓</button>'+
+        '<button class="x" title="Remove" data-del="'+i+'">✕</button>';
+      dropEl.appendChild(step);
+    });
+  }
+
+  /* ---------- Messages ---------- */
+  function showMsg(text, type){
+    msgEl.className = 'msg show ' + type;
+    msgEl.textContent = text;
+  }
+  function clearMsg(){ msgEl.className = 'msg'; }
+  function setCount(n){ countEl.textContent = n; }
+
+  /* ---------- Run logic ---------- */
+  function resetBoardState(){
+    buildFrogs();
+    clearMsg();
+  }
+  function setRunning(on){
+    running = on;
+    document.getElementById('btnPlay').disabled = on;
+    document.getElementById('btnStep').disabled = on;
+  }
+
+  async function play(){
+    if(running) return;
+    if(program.length===0){ showMsg(T.addFirst,'info'); return; }
+    resetBoardState();
+    setRunning(true);
+    let moves = 0;
+    for(let i=0;i<program.length;i++){
+      renderProgram(i);
+      const mv = tryMove(board, program[i]);
+      if(!mv){
+        const el = frogAt[board.indexOf(program[i])];
+        if(el){ el.classList.add('bad'); setTimeout(()=>el.classList.remove('bad'),1200); }
+        showMsg(T.cantMovePlay(i+1, program[i]), 'err');
+        setRunning(false);
+        return;
+      }
+      board[mv.to] = board[mv.from]; board[mv.from] = null;
+      animate(mv);
+      moves++; setCount(moves);
+      await wait(480);
+      if(isWin(board)){
+        renderProgram(-1);
+        showMsg(T.solvedPlay(moves), 'ok');
+        setRunning(false);
+        return;
+      }
+    }
+    renderProgram(-1);
+    showMsg(T.notSwapped, 'info');
+    setRunning(false);
+  }
+
+  // Step mode
+  let stepPc = 0;
+  function stepOnce(){
+    if(running) return;
+    if(program.length===0){ showMsg(T.addFirst,'info'); return; }
+    if(stepPc===0){ resetBoardState(); }     // first step restarts the board
+    if(stepPc>=program.length){ showMsg(T.endOfProg,'info'); return; }
+    const i = stepPc;
+    renderProgram(i);
+    const mv = tryMove(board, program[i]);
+    if(!mv){
+      const el = frogAt[board.indexOf(program[i])];
+      if(el){ el.classList.add('bad'); setTimeout(()=>el.classList.remove('bad'),1200); }
+      showMsg(T.cantMoveStep(i+1, program[i]), 'err');
+      stepPc = 0; return;
+    }
+    board[mv.to]=board[mv.from]; board[mv.from]=null;
+    animate(mv);
+    setCount(i+1);
+    stepPc++;
+    if(isWin(board)){ showMsg(T.solvedStep,'ok'); stepPc=0; }
+    else if(stepPc>=program.length){ showMsg(T.endNotSolved, 'info'); }
+  }
+
+  /* ---------- Drag & drop ---------- */
+  // from palette
+  const paletteEl = document.getElementById('palette');
+  paletteEl.addEventListener('dragstart', e=>{
+    const b = e.target.closest('.block'); if(!b) return;
+    e.dataTransfer.setData('text/plain', JSON.stringify({src:'palette', frog:+b.dataset.frog}));
+  });
+  // Tap / click a block to append it (works on touch and mouse)
+  paletteEl.addEventListener('click', e=>{
+    const b = e.target.closest('.block'); if(!b) return;
+    program.push(+b.dataset.frog);
+    stepPc = 0; renderProgram(); clearMsg();
+  });
+  // reorder within workspace
+  dropEl.addEventListener('dragstart', e=>{
+    const s = e.target.closest('.step'); if(!s) return;
+    e.dataTransfer.setData('text/plain', JSON.stringify({src:'reorder', index:+s.dataset.index}));
+  });
+  const ws = document.getElementById('workspace');
+  ['dragenter','dragover'].forEach(ev=>dropEl.addEventListener(ev, e=>{ e.preventDefault(); ws.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(ev=>dropEl.addEventListener(ev, ()=>ws.classList.remove('dragover')));
+  dropEl.addEventListener('drop', e=>{
+    e.preventDefault();
+    let data; try{ data = JSON.parse(e.dataTransfer.getData('text/plain')); }catch(_){ return; }
+    const target = e.target.closest('.step');
+    const dropIndex = target ? +target.dataset.index : program.length;
+    if(data.src==='palette'){
+      program.splice(dropIndex, 0, data.frog);
+    } else if(data.src==='reorder'){
+      const [moved] = program.splice(data.index,1);
+      const adj = data.index < dropIndex ? dropIndex-1 : dropIndex;
+      program.splice(adj, 0, moved);
+    }
+    stepPc = 0;
+    renderProgram();
+  });
+  // delete + reorder (tap-friendly)
+  dropEl.addEventListener('click', e=>{
+    const d = e.target.dataset;
+    if(d.del!==undefined){ program.splice(+d.del,1); }
+    else if(d.up!==undefined){ const i=+d.up; if(i>0){ [program[i-1],program[i]]=[program[i],program[i-1]]; } }
+    else if(d.down!==undefined){ const i=+d.down; if(i<program.length-1){ [program[i+1],program[i]]=[program[i],program[i+1]]; } }
+    else return;
+    stepPc=0; renderProgram();
+  });
+
+  /* ---------- Buttons ---------- */
+  document.getElementById('btnPlay').addEventListener('click', play);
+  document.getElementById('btnStep').addEventListener('click', stepOnce);
+  function bumpReset(){
+    resetCount++;
+    document.getElementById('resetNum').textContent = resetCount;
+    if(resetCount>=SOLVE_AFTER){ document.getElementById('btnSolve').style.display=''; }
+  }
+  document.getElementById('btnResetBoard').addEventListener('click', ()=>{
+    if(running) return;
+    stepPc=0; resetBoardState(); renderProgram();
+    bumpReset();
+  });
+  document.getElementById('btnClear').addEventListener('click', ()=>{
+    if(running) return;
+    program=[]; stepPc=0; renderProgram(); clearMsg();
+    bumpReset();
+  });
+  document.getElementById('btnSolve').addEventListener('click', ()=>{
+    if(running) return;
+    program = SOLUTION.slice(); stepPc=0; renderProgram(); play();   // fill in the answer and run it
+  });
+
+  /* ---------- Language ---------- */
+  const langSel = document.getElementById('lang');
+  function applyLang(lang){
+    LANG = I18N[lang] ? lang : 'en';
+    T = I18N[LANG];
+    document.documentElement.lang = LANG;
+    document.title = T.docTitle;
+    document.querySelectorAll('[data-i18n]').forEach(el=>{
+      const k = el.getAttribute('data-i18n');
+      if(T[k] != null) el.innerHTML = T[k];
+    });
+    document.querySelectorAll('#palette .block').forEach(b=> b.textContent = T.moveBlock(b.dataset.frog));
+    document.getElementById('resetNum').textContent = resetCount;
+    renderProgram();
+    try{ localStorage.setItem('lang', lang); }catch(_){}
+    langSel.value = LANG;
+  }
+  langSel.addEventListener('change', e=> applyLang(e.target.value));
+
+  /* ---------- Init ---------- */
+  buildFrogs();
+  let savedLang; try{ savedLang = localStorage.getItem('lang'); }catch(_){}
+  applyLang(savedLang || ((navigator.language||'').toLowerCase().startsWith('pt') ? 'pt' : 'en'));
+})();
+</script>
+</body>
+</html>

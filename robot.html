@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robot Maze — Build the Algorithm</title>
+<style>
+  :root{
+    --bg:#eef4fb; --panel:#ffffff; --ink:#15304a; --muted:#5b7089;
+    --line:#d7e2f0; --accent:#2f80ed; --loop:#8e5cf7;
+    --radius:14px; --shadow:0 10px 28px rgba(21,48,74,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(180deg,#f6fafe,var(--bg)); color:var(--ink); min-height:100vh;}
+  header.top{text-align:center; padding:1.3rem 1rem .4rem}
+  header.top h1{margin:0; font-size:clamp(1.5rem,3vw,2.1rem)}
+  header.top p{margin:.3rem 0 0; color:var(--muted)}
+  .puznav{display:flex; gap:.6rem; justify-content:center; margin:.6rem 0 0; flex-wrap:wrap}
+  .puznav a{font-size:.9rem; text-decoration:none; color:var(--muted); border:1px solid var(--line); padding:.3rem .8rem; border-radius:999px}
+  .puznav a.here{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .langrow{text-align:center; margin-top:.6rem}
+  .langsel{font:inherit; font-size:.85rem; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:999px; padding:.3rem .8rem; cursor:pointer}
+  .wrap{max-width:1080px; margin:0 auto; padding:1rem 1.2rem 3rem}
+
+  /* ---- Board ---- */
+  .board-panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:1.2rem 1.4rem 1rem; margin-bottom:1.2rem;}
+  .board-head{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.8rem}
+  .board-head .goal{color:var(--muted); font-size:.95rem}
+  .board-head .right{display:flex; align-items:center; gap:1rem; flex-wrap:wrap}
+  .board-head select{padding:.3rem .5rem; border:1px solid var(--line); border-radius:8px; font:inherit}
+  .counter{font-weight:700}
+  .counter .n{color:var(--accent); font-size:1.3rem}
+  .board{position:relative; width:100%; max-width:340px; margin:0 auto; aspect-ratio:1;
+    background:#fff; border:2px solid var(--line); border-radius:12px; overflow:hidden}
+  .grid{position:absolute; inset:0; display:grid}
+  .cell{border:1px solid #eef2f7; display:flex; align-items:center; justify-content:center; font-size:1.3rem}
+  .cell.wall{background:#6b7280; border-color:#5b616b}
+  .cell.goal{background:#eafaef}
+  .robot{position:absolute; left:0; top:0; display:flex; align-items:center; justify-content:center; z-index:3;
+    transition:left .3s ease, top .3s ease}
+  .robot .bot{font-size:1.5rem; line-height:1}
+  .robot .facing{position:absolute; inset:0; transition:transform .3s ease}
+  .robot .facing .fa{position:absolute; top:3%; left:50%; transform:translateX(-50%); color:var(--accent); font-weight:900; font-size:.85rem}
+  @keyframes shake{0%,100%{margin-left:0}25%{margin-left:-4px}75%{margin-left:4px}}
+  .robot.bad{animation:shake .4s ease}
+
+  /* ---- Main grid ---- */
+  .app{display:grid; grid-template-columns:1fr 240px; gap:1.2rem}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow)}
+  .panel h2{margin:0; padding:.9rem 1.1rem; font-size:1rem; border-bottom:1px solid var(--line)}
+  .workspace .drop{min-height:230px; padding:1rem; display:flex; flex-direction:column; gap:.55rem}
+  .workspace .drop.empty-hint{align-items:center; justify-content:center; text-align:center; color:var(--muted)}
+  .workspace.dragover .drop{background:#eef6ff}
+  .step{display:flex; align-items:center; gap:.5rem; background:#f3f8ff; border:1px solid #cfe0f6;
+    border-left:5px solid var(--accent); border-radius:10px; padding:.5rem .6rem}
+  .step.run{background:#fff6e6; border-left-color:#333}
+  .step.fwd{border-left-color:#38b26b} .step.turn{border-left-color:#f09040}
+  .step .idx{color:var(--muted); font-weight:700; min-width:1.3rem}
+  .step .lbl{flex:1; font-weight:600}
+  .step .mv,.step .x{border:0; background:#e8f0fb; color:var(--muted); border-radius:6px; width:24px; height:24px; cursor:pointer; font-size:.9rem; line-height:1}
+  .step .mv:hover:not(:disabled){background:#d5e6fb; color:var(--ink)}
+  .step .mv:disabled{opacity:.3; cursor:default}
+  .step .x:hover{background:#ffe0e0; color:#c0392b}
+
+  /* ---- Loop ---- */
+  .loop{border:2px solid #e0b3f0; border-radius:12px; background:#faf2fe; padding:.3rem .4rem}
+  .loop.active{border-color:var(--loop); box-shadow:0 0 0 3px rgba(142,92,247,.16)}
+  .loophead{display:flex; align-items:center; gap:.4rem; padding:.2rem .2rem}
+  .loophead .rep{flex:1; font-weight:800; color:#7a3fd0; cursor:pointer; user-select:none}
+  .loophead .cnt{display:flex; align-items:center; gap:.3rem; color:#7a3fd0; font-weight:800}
+  .loophead .mv,.loophead .x{border:0; background:#efe2fb; color:#7a3fd0; border-radius:6px; width:24px; height:24px; cursor:pointer; font-size:.9rem; line-height:1}
+  .loophead .mv:disabled{opacity:.3; cursor:default}
+  .loophead .x:hover{background:#ffe0e0; color:#c0392b}
+  .loopbody{display:flex; flex-direction:column; gap:.4rem; padding:.3rem .2rem .3rem .6rem;
+    border-left:3px dashed #d9b3ef; margin:.2rem 0 .2rem .4rem}
+  .loopbody .bodyhint{color:#9b7bbd; font-size:.8rem; padding:.2rem}
+
+  .palette .blocks{padding:1rem; display:flex; flex-direction:column; gap:.55rem}
+  .block{color:#fff; border-radius:10px; padding:.7rem .8rem; font-weight:700; text-align:left; cursor:grab; border:0;
+    box-shadow:0 4px 10px rgba(21,48,74,.18); transition:transform .1s; touch-action:manipulation}
+  .block:active{cursor:grabbing; transform:scale(.97)}
+  .block.fwd{background:#38b26b} .block.turn{background:#f09040} .block.rep{background:var(--loop)}
+  .palette .hint{padding:0 1rem 1rem; color:var(--muted); font-size:.82rem}
+
+  .controls{display:flex; gap:.7rem; flex-wrap:wrap; margin-top:1.2rem; align-items:center}
+  .btn{border:0; border-radius:10px; padding:.7rem 1.3rem; font-weight:700; font-size:.95rem; cursor:pointer; background:#e6eefb; color:var(--ink)}
+  .btn:hover{filter:brightness(.97)}
+  .btn.play{background:#38b26b; color:#fff} .btn.step{background:var(--accent); color:#fff} .btn.solve{background:#8e5cf7; color:#fff}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  .resets{margin-left:auto; color:var(--muted); font-size:.9rem; font-weight:600}
+  .credit{text-align:center; color:var(--muted); font-size:.85rem; padding:2rem 1rem 2.5rem}
+  .credit a{color:var(--accent); text-decoration:none; font-weight:600}
+  .credit a:hover{text-decoration:underline}
+  .msg{margin-top:1rem; padding:.9rem 1.1rem; border-radius:10px; font-weight:600; display:none}
+  .msg.show{display:block}
+  .msg.ok{background:#e7f8ee; color:#2a8c53; border:1px solid #bce9cd}
+  .msg.err{background:#fdecec; color:#c0392b; border:1px solid #f6c9c9}
+  .msg.info{background:#eef4fb; color:var(--muted); border:1px solid var(--line)}
+
+  @media(max-width:760px){ .app{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1 data-i18n="h1">🤖 Robot Maze</h1>
+  <p data-i18n="sub">Guide the robot to the flag with Forward, turns — and loops!</p>
+  <nav class="puznav">
+    <a href="puzzles.html" data-i18n="homeNav">🏠 Home</a>
+    <a href="frogs.html">🐸 Frogs</a>
+    <a href="river.html">🚣 River</a>
+    <a href="hanoi.html">🗼 Hanoi</a>
+    <a href="water.html">💧 Water</a>
+    <a href="robot.html" class="here">🤖 Robot</a>
+  </nav>
+  <div class="langrow">
+    <select id="lang" class="langsel" aria-label="Language / Idioma">
+      <option value="en">🌐 English</option>
+      <option value="pt">🌐 Português</option>
+    </select>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ===== BOARD ===== -->
+  <div class="board-panel">
+    <div class="board-head">
+      <span class="goal" data-i18n="goal">Goal: guide the 🤖 to the 🏁. "Forward" moves one square the way it faces; turns rotate it.</span>
+      <span class="right">
+        <label><span data-i18n="levelLabel">Level</span>:
+          <select id="levelSel"><option value="0">1</option><option value="1">2</option><option value="2">3</option></select>
+        </label>
+        <span class="goal"><span data-i18n="min">Min</span>: <strong id="minSteps">4</strong></span>
+        <span class="counter"><span data-i18n="steps">Steps</span>: <span class="n" id="count">0</span></span>
+      </span>
+    </div>
+    <div class="board" id="board">
+      <div class="grid" id="grid"></div>
+      <div class="robot" id="robot">
+        <div class="facing" id="facing"><span class="fa">▲</span></div>
+        <div class="bot">🤖</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MAIN ===== -->
+  <div class="app">
+    <div class="panel workspace" id="workspace">
+      <h2 data-i18n="yourAlg">Your Algorithm</h2>
+      <div class="drop" id="drop"></div>
+    </div>
+    <div class="panel palette">
+      <h2 data-i18n="blocks">Blocks</h2>
+      <div class="blocks" id="palette">
+        <button class="block fwd"  draggable="true" data-op="F">⬆️ Forward</button>
+        <button class="block turn" draggable="true" data-op="L">↩️ Turn Left</button>
+        <button class="block turn" draggable="true" data-op="R">↪️ Turn Right</button>
+        <button class="block rep"  draggable="true" data-rep="1">🔁 Repeat</button>
+      </div>
+      <p class="hint" data-i18n="hint">Tap a block to add it. Add a 🔁 Repeat, then tap it and add blocks inside — tap the loop again to go back to the main list.</p>
+    </div>
+  </div>
+
+  <!-- ===== CONTROLS ===== -->
+  <div class="controls">
+    <button class="btn play" id="btnPlay" data-i18n="play">▶ Play</button>
+    <button class="btn step" id="btnStep" data-i18n="step">Step</button>
+    <button class="btn" id="btnResetBoard" data-i18n="reset">↺ Reset</button>
+    <button class="btn" id="btnClear" data-i18n="clear">🗑 Clear Blocks</button>
+    <button class="btn solve" id="btnSolve" style="display:none" data-i18n="solve">💡 Show Solution</button>
+    <span class="resets"><span data-i18n="resets">Resets</span>: <span id="resetNum">0</span></span>
+  </div>
+
+  <div class="msg" id="msg"></div>
+
+  <footer class="credit">Made with ❤️ by P3dr0mpp with <a href="https://claude.ai" target="_blank" rel="noopener">Claude.ai</a></footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const DELTA = [[0,-1],[1,0],[0,1],[-1,0]];     // up, right, down, left
+  const ICON  = {F:'⬆️', L:'↩️', R:'↪️'};
+  const KIND  = {F:'fwd', L:'turn', R:'turn'};
+  const SOLVE_AFTER = 10;
+
+  const LEVELS = [
+    {cols:5,rows:5,start:{x:0,y:4,d:1},goal:{x:4,y:4},walls:[]},
+    {cols:5,rows:5,start:{x:0,y:4,d:0},goal:{x:4,y:0},walls:[]},
+    {cols:5,rows:5,start:{x:0,y:4,d:0},goal:{x:4,y:4},walls:[[2,1],[2,2],[2,3],[2,4]]}
+  ];
+
+  /* ---- Translations ---- */
+  const I18N = {
+    en: {
+      docTitle:'Robot Maze — Build the Algorithm',
+      h1:'🤖 Robot Maze',
+      sub:'Guide the robot to the flag with Forward, turns — and loops!',
+      homeNav:'🏠 Home',
+      goal:'Goal: guide the 🤖 to the 🏁. "Forward" moves one square the way it faces; turns rotate it.',
+      levelLabel:'Level', min:'Min', steps:'Steps', yourAlg:'Your Algorithm', blocks:'Blocks',
+      hint:'Tap a block to add it. Add a 🔁 Repeat, then tap it and add blocks inside — tap the loop again to go back to the main list.',
+      play:'▶ Play', step:'Step', reset:'↺ Reset', clear:'🗑 Clear Blocks', solve:'💡 Show Solution', resets:'Resets',
+      opLabel:{F:'Forward', L:'Turn Left', R:'Turn Right'}, repeat:'Repeat',
+      emptyHint:'👆 Tap a block (or drag it here) to build your route',
+      loopEmpty:'Tap this loop, then add blocks to repeat',
+      addFirst:'Add some blocks first!',
+      bump:s=>'⛔ Step '+s+': bump! The robot hit a wall or the edge. Turn first!',
+      solvedPlay:n=>'🎉 Reached the flag in '+n+' step'+(n===1?'':'s')+'!',
+      notReached:"Program finished, but the robot isn't on the flag yet. Keep trying! 🤖",
+      solvedStep:'🎉 On the flag — nicely stepped!',
+      endNotReached:'Reached the end — not on the flag yet.',
+      endOfProg:'End of program. Press Reset to run again.'
+    },
+    pt: {
+      docTitle:'Labirinto do Robô — Constrói o Algoritmo',
+      h1:'🤖 Labirinto do Robô',
+      sub:'Guia o robô até à bandeira com Avançar, viragens — e ciclos!',
+      homeNav:'🏠 Início',
+      goal:'Objetivo: leva o 🤖 até à 🏁. "Avançar" move uma casa na direção em que está virado; as viragens rodam-no.',
+      levelLabel:'Nível', min:'Mín', steps:'Passos', yourAlg:'O Teu Algoritmo', blocks:'Blocos',
+      hint:'Toca num bloco para o adicionar. Adiciona um 🔁 Repetir, depois toca nele e adiciona blocos lá dentro — toca outra vez no ciclo para voltar à lista principal.',
+      play:'▶ Play', step:'Passo', reset:'↺ Reiniciar', clear:'🗑 Limpar Blocos', solve:'💡 Ver Solução', resets:'Reinícios',
+      opLabel:{F:'Avançar', L:'Virar à Esquerda', R:'Virar à Direita'}, repeat:'Repetir',
+      emptyHint:'👆 Toca num bloco (ou arrasta-o para aqui) para construir o teu percurso',
+      loopEmpty:'Toca neste ciclo e depois adiciona blocos para repetir',
+      addFirst:'Adiciona alguns blocos primeiro!',
+      bump:s=>'⛔ Passo '+s+': baque! O robô bateu numa parede ou na borda. Vira primeiro!',
+      solvedPlay:n=>'🎉 Chegaste à bandeira em '+n+' passo'+(n===1?'':'s')+'!',
+      notReached:'O programa terminou, mas o robô ainda não está na bandeira. Continua a tentar! 🤖',
+      solvedStep:'🎉 Na bandeira — bem feito, passo a passo!',
+      endNotReached:'Chegaste ao fim — ainda não estás na bandeira.',
+      endOfProg:'Fim do programa. Carrega em Reiniciar para correr outra vez.'
+    }
+  };
+  let LANG='en', T=I18N.en;
+
+  let LVL = 0;
+  let cols=5, rows=5, walls=new Set(), goal={x:0,y:0};
+  let state = {x:0,y:0,d:0};
+  let program = [];          // items: {t:'op',op} | {t:'rep',n,body:[op,...]}
+  let activeLoop = null;     // index of selected loop (taps go inside it), or null
+  let running=false, stepPc=0, resetCount=0;
+
+  const $ = id => document.getElementById(id);
+  const gridEl=$('grid'), robotEl=$('robot'), facingEl=$('facing'), dropEl=$('drop'), countEl=$('count');
+
+  /* ---- board ---- */
+  function renderBoard(){
+    const L=LEVELS[LVL];
+    cols=L.cols; rows=L.rows; goal=L.goal;
+    walls=new Set(L.walls.map(w=>w[0]+','+w[1]));
+    gridEl.style.gridTemplateColumns='repeat('+cols+',1fr)';
+    gridEl.style.gridTemplateRows='repeat('+rows+',1fr)';
+    gridEl.innerHTML='';
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      const c=document.createElement('div'); c.className='cell';
+      if(walls.has(x+','+y)) c.classList.add('wall');
+      if(x===goal.x && y===goal.y){ c.classList.add('goal'); c.textContent='🏁'; }
+      gridEl.appendChild(c);
+    }
+    robotEl.style.width=(100/cols)+'%';
+    robotEl.style.height=(100/rows)+'%';
+    state={x:L.start.x, y:L.start.y, d:L.start.d};
+    positionRobot();
+  }
+  function positionRobot(){
+    robotEl.style.left=(state.x*100/cols)+'%';
+    robotEl.style.top =(state.y*100/rows)+'%';
+    facingEl.style.transform='rotate('+(state.d*90)+'deg)';
+  }
+
+  /* ---- engine ---- */
+  function canForward(){
+    const dlt=DELTA[state.d]; const nx=state.x+dlt[0], ny=state.y+dlt[1];
+    return !(nx<0||ny<0||nx>=cols||ny>=rows||walls.has(nx+','+ny));
+  }
+  function isWin(){ return state.x===goal.x && state.y===goal.y; }
+  const wait = ms => new Promise(r=>setTimeout(r,ms));
+  async function doStep(op){
+    if(op==='L') state.d=(state.d+3)%4;
+    else if(op==='R') state.d=(state.d+1)%4;
+    else { const dlt=DELTA[state.d]; state.x+=dlt[0]; state.y+=dlt[1]; }
+    positionRobot();
+    await wait(340);
+  }
+
+  /* ---- BFS solver over (x,y,dir) ---- */
+  function solve(){
+    const L=LEVELS[LVL];
+    const key=s=>s.x+','+s.y+','+s.d;
+    const q=[{s:{...L.start}, path:[]}]; const seen=new Set([key(L.start)]);
+    while(q.length){
+      const {s,path}=q.shift();
+      if(s.x===L.goal.x && s.y===L.goal.y) return path;
+      for(const op of ['F','L','R']){
+        const ns={...s};
+        if(op==='L') ns.d=(s.d+3)%4;
+        else if(op==='R') ns.d=(s.d+1)%4;
+        else { const dlt=DELTA[s.d]; const nx=s.x+dlt[0], ny=s.y+dlt[1];
+          if(nx<0||ny<0||nx>=L.cols||ny>=L.rows||walls.has(nx+','+ny)) continue;
+          ns.x=nx; ns.y=ny; }
+        const k=key(ns); if(!seen.has(k)){ seen.add(k); q.push({s:ns, path:path.concat(op)}); }
+      }
+    }
+    return [];
+  }
+
+  /* ---- build the run sequence from (possibly looped) program ---- */
+  function flattenRun(){
+    const seq=[];
+    program.forEach((it,i)=>{
+      if(it.t==='op') seq.push({op:it.op, id:'st-'+i});
+      else for(let r=0;r<it.n;r++) it.body.forEach((op,j)=> seq.push({op, id:'st-'+i+'-'+j}));
+    });
+    return seq;
+  }
+
+  /* ---- program UI ---- */
+  function opStep(op, id, idx, inBody, loopIdx){
+    const s=document.createElement('div');
+    s.className='step '+KIND[op]; s.id=id;
+    const n = inBody ? program[loopIdx].body.length : program.length;
+    const up  = inBody ? 'data-bup="'+loopIdx+':'+idx+'"'  : 'data-tup="'+idx+'"';
+    const dn  = inBody ? 'data-bdn="'+loopIdx+':'+idx+'"'  : 'data-tdn="'+idx+'"';
+    const del = inBody ? 'data-bdel="'+loopIdx+':'+idx+'"' : 'data-tdel="'+idx+'"';
+    s.innerHTML='<span class="idx">'+(idx+1)+'</span><span class="lbl">'+ICON[op]+' '+T.opLabel[op]+'</span>'+
+      '<button class="mv" '+up +(idx===0  ?' disabled':'')+'>↑</button>'+
+      '<button class="mv" '+dn +(idx===n-1?' disabled':'')+'>↓</button>'+
+      '<button class="x" '+del+'>✕</button>';
+    return s;
+  }
+  function renderProgram(){
+    dropEl.innerHTML='';
+    if(program.length===0){ dropEl.classList.add('empty-hint');
+      dropEl.innerHTML='<div>'+T.emptyHint+'</div>'; return; }
+    dropEl.classList.remove('empty-hint');
+    program.forEach((it,i)=>{
+      if(it.t==='op'){ dropEl.appendChild(opStep(it.op,'st-'+i,i,false,null)); return; }
+      const box=document.createElement('div'); box.className='loop'+(i===activeLoop?' active':'');
+      const head=document.createElement('div'); head.className='loophead';
+      head.innerHTML=
+        '<span class="rep" data-sel="'+i+'">🔁 '+T.repeat+'</span>'+
+        '<span class="cnt"><button class="mv" data-dec="'+i+'">−</button><b>'+it.n+'×</b><button class="mv" data-inc="'+i+'">+</button></span>'+
+        '<button class="mv" data-tup="'+i+'"'+(i===0?' disabled':'')+'>↑</button>'+
+        '<button class="mv" data-tdn="'+i+'"'+(i===program.length-1?' disabled':'')+'>↓</button>'+
+        '<button class="x" data-tdel="'+i+'">✕</button>';
+      box.appendChild(head);
+      const body=document.createElement('div'); body.className='loopbody';
+      if(it.body.length===0){ const h=document.createElement('div'); h.className='bodyhint'; h.textContent=T.loopEmpty; body.appendChild(h); }
+      else it.body.forEach((op,j)=> body.appendChild(opStep(op,'st-'+i+'-'+j,j,true,i)));
+      box.appendChild(body);
+      dropEl.appendChild(box);
+    });
+  }
+  function highlightRun(id){ document.querySelectorAll('.step.run').forEach(e=>e.classList.remove('run')); const el=$(id); if(el) el.classList.add('run'); }
+  function clearRun(){ document.querySelectorAll('.step.run').forEach(e=>e.classList.remove('run')); }
+  const msgEl=$('msg');
+  function showMsg(t,type){ msgEl.className='msg show '+type; msgEl.textContent=t; }
+  function clearMsg(){ msgEl.className='msg'; }
+  function setCount(n){ countEl.textContent=n; }
+  function resetScene(){ renderBoard(); clearMsg(); setCount(0); }
+  function setRunning(on){ running=on; $('btnPlay').disabled=on; $('btnStep').disabled=on; }
+  function flashBad(){ robotEl.classList.add('bad'); setTimeout(()=>robotEl.classList.remove('bad'),500); }
+
+  /* ---- add blocks ---- */
+  function addOp(op){
+    if(activeLoop!=null && program[activeLoop] && program[activeLoop].t==='rep') program[activeLoop].body.push(op);
+    else program.push({t:'op', op});
+  }
+  function addRep(){ program.push({t:'rep', n:2, body:[]}); activeLoop=program.length-1; }
+
+  /* ---- run ---- */
+  async function play(){
+    if(running) return;
+    const seq=flattenRun();
+    if(seq.length===0){ showMsg(T.addFirst,'info'); return; }
+    resetScene(); setRunning(true);
+    let steps=0;
+    for(let k=0;k<seq.length;k++){
+      highlightRun(seq[k].id);
+      if(seq[k].op==='F' && !canForward()){ flashBad(); showMsg(T.bump(k+1),'err'); setRunning(false); return; }
+      await doStep(seq[k].op);
+      steps++; setCount(steps);
+      if(isWin()){ clearRun(); showMsg(T.solvedPlay(steps),'ok'); setRunning(false); return; }
+    }
+    clearRun();
+    if(!isWin()) showMsg(T.notReached,'info');
+    setRunning(false);
+  }
+  async function stepOnce(){
+    if(running) return;
+    const seq=flattenRun();
+    if(seq.length===0){ showMsg(T.addFirst,'info'); return; }
+    if(stepPc===0) resetScene();
+    if(stepPc>=seq.length){ showMsg(T.endOfProg,'info'); return; }
+    setRunning(true);
+    const k=stepPc; highlightRun(seq[k].id);
+    if(seq[k].op==='F' && !canForward()){ flashBad(); showMsg(T.bump(k+1),'err'); stepPc=0; setRunning(false); return; }
+    await doStep(seq[k].op); setCount(k+1);
+    stepPc++;
+    if(isWin()){ clearRun(); showMsg(T.solvedStep,'ok'); stepPc=0; }
+    else if(stepPc>=seq.length){ clearRun(); showMsg(T.endNotReached,'info'); }
+    setRunning(false);
+  }
+
+  /* ---- add via tap / drag ---- */
+  const paletteEl=$('palette');
+  function afterEdit(){ stepPc=0; renderProgram(); clearMsg(); }
+  paletteEl.addEventListener('dragstart', e=>{ const b=e.target.closest('.block'); if(!b) return;
+    e.dataTransfer.setData('text/plain', JSON.stringify(b.dataset.rep!==undefined ? {src:'palette',rep:1} : {src:'palette',op:b.dataset.op})); });
+  paletteEl.addEventListener('click', e=>{ const b=e.target.closest('.block'); if(!b) return;
+    if(b.dataset.rep!==undefined) addRep(); else addOp(b.dataset.op); afterEdit(); });
+  const ws=$('workspace');
+  ['dragenter','dragover'].forEach(ev=>dropEl.addEventListener(ev,e=>{ e.preventDefault(); ws.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(ev=>dropEl.addEventListener(ev,()=>ws.classList.remove('dragover')));
+  dropEl.addEventListener('drop', e=>{ e.preventDefault();
+    let d; try{ d=JSON.parse(e.dataTransfer.getData('text/plain')); }catch(_){ return; }
+    if(d.src!=='palette') return;
+    if(d.rep) addRep(); else addOp(d.op);
+    afterEdit();
+  });
+
+  /* ---- edit controls (delegated) ---- */
+  dropEl.addEventListener('click', e=>{
+    const d=e.target.dataset;
+    if(d.sel!==undefined){ const i=+d.sel; activeLoop = (activeLoop===i ? null : i); renderProgram(); return; }
+    if(d.inc!==undefined){ const i=+d.inc; if(program[i].n<9) program[i].n++; afterEdit(); return; }
+    if(d.dec!==undefined){ const i=+d.dec; if(program[i].n>1) program[i].n--; afterEdit(); return; }
+    if(d.tup!==undefined){ const i=+d.tup; if(i>0){ [program[i-1],program[i]]=[program[i],program[i-1]];
+        if(activeLoop===i) activeLoop=i-1; else if(activeLoop===i-1) activeLoop=i; } afterEdit(); return; }
+    if(d.tdn!==undefined){ const i=+d.tdn; if(i<program.length-1){ [program[i+1],program[i]]=[program[i],program[i+1]];
+        if(activeLoop===i) activeLoop=i+1; else if(activeLoop===i+1) activeLoop=i; } afterEdit(); return; }
+    if(d.tdel!==undefined){ const i=+d.tdel; program.splice(i,1);
+        if(activeLoop===i) activeLoop=null; else if(activeLoop!=null && activeLoop>i) activeLoop--; afterEdit(); return; }
+    if(d.bup!==undefined){ const [L,j]=d.bup.split(':').map(Number); if(j>0){ const b=program[L].body; [b[j-1],b[j]]=[b[j],b[j-1]]; } afterEdit(); return; }
+    if(d.bdn!==undefined){ const [L,j]=d.bdn.split(':').map(Number); const b=program[L].body; if(j<b.length-1){ [b[j+1],b[j]]=[b[j],b[j+1]]; } afterEdit(); return; }
+    if(d.bdel!==undefined){ const [L,j]=d.bdel.split(':').map(Number); program[L].body.splice(j,1); afterEdit(); return; }
+  });
+
+  /* ---- buttons ---- */
+  function bumpReset(){ resetCount++; $('resetNum').textContent=resetCount;
+    if(resetCount>=SOLVE_AFTER) $('btnSolve').style.display=''; }
+  $('btnPlay').addEventListener('click', play);
+  $('btnStep').addEventListener('click', stepOnce);
+  $('btnResetBoard').addEventListener('click', ()=>{ if(running) return; stepPc=0; resetScene(); renderProgram(); bumpReset(); });
+  $('btnClear').addEventListener('click', ()=>{ if(running) return; program=[]; activeLoop=null; stepPc=0; renderProgram(); clearMsg(); bumpReset(); });
+  $('btnSolve').addEventListener('click', ()=>{ if(running) return; program=solve().map(op=>({t:'op',op})); activeLoop=null; stepPc=0; renderProgram(); play(); });
+  $('levelSel').addEventListener('change', e=>{
+    if(running) return;
+    LVL=+e.target.value; program=[]; activeLoop=null; stepPc=0;
+    resetScene(); renderProgram();
+    $('minSteps').textContent = solve().length;
+  });
+
+  /* ---- language ---- */
+  const langSel = $('lang');
+  function applyLang(lang){
+    LANG = I18N[lang] ? lang : 'en';
+    T = I18N[LANG];
+    document.documentElement.lang = LANG;
+    document.title = T.docTitle;
+    document.querySelectorAll('[data-i18n]').forEach(el=>{
+      const k = el.getAttribute('data-i18n');
+      if(T[k] != null) el.innerHTML = T[k];
+    });
+    document.querySelectorAll('#palette .block').forEach(b=>{
+      b.textContent = (b.dataset.rep!==undefined) ? '🔁 '+T.repeat : ICON[b.dataset.op]+' '+T.opLabel[b.dataset.op];
+    });
+    $('resetNum').textContent = resetCount;
+    renderProgram();
+    try{ localStorage.setItem('lang', lang); }catch(_){}
+    langSel.value = LANG;
+  }
+  langSel.addEventListener('change', e=> applyLang(e.target.value));
+
+  /* ---- init ---- */
+  renderBoard();
+  $('minSteps').textContent = solve().length;
+  let savedLang; try{ savedLang = localStorage.getItem('lang'); }catch(_){}
+  applyLang(savedLang || ((navigator.language||'').toLowerCase().startsWith('pt') ? 'pt' : 'en'));
+})();
+</script>
+</body>
+</html>

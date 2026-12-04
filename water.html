@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Water Jugs — Build the Algorithm</title>
+<style>
+  :root{
+    --bg:#eef4fb; --panel:#ffffff; --ink:#15304a; --muted:#5b7089;
+    --line:#d7e2f0; --accent:#2f80ed;
+    --radius:14px; --shadow:0 10px 28px rgba(21,48,74,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(180deg,#f6fafe,var(--bg)); color:var(--ink); min-height:100vh;}
+  header.top{text-align:center; padding:1.3rem 1rem .4rem}
+  header.top h1{margin:0; font-size:clamp(1.5rem,3vw,2.1rem)}
+  header.top p{margin:.3rem 0 0; color:var(--muted)}
+  .puznav{display:flex; gap:.6rem; justify-content:center; margin:.6rem 0 0; flex-wrap:wrap}
+  .puznav a{font-size:.9rem; text-decoration:none; color:var(--muted); border:1px solid var(--line); padding:.3rem .8rem; border-radius:999px}
+  .puznav a.here{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .langrow{text-align:center; margin-top:.6rem}
+  .langsel{font:inherit; font-size:.85rem; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:999px; padding:.3rem .8rem; cursor:pointer}
+  .wrap{max-width:1080px; margin:0 auto; padding:1rem 1.2rem 3rem}
+
+  /* ---- Scene ---- */
+  .board-panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:1.2rem 1.4rem 1rem; margin-bottom:1.2rem;}
+  .board-head{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.4rem}
+  .board-head .goal{color:var(--muted); font-size:.95rem}
+  .board-head .right{display:flex; align-items:center; gap:1rem; flex-wrap:wrap}
+  .board-head select{padding:.3rem .5rem; border:1px solid var(--line); border-radius:8px; font:inherit}
+  .counter{font-weight:700}
+  .counter .n{color:var(--accent); font-size:1.3rem}
+  .scene{display:flex; align-items:flex-end; justify-content:center; gap:3.5rem; min-height:260px; padding:1.4rem 0 .4rem}
+  .jugwrap{display:flex; flex-direction:column; align-items:center; gap:.5rem}
+  .faucet{font-size:1.4rem; height:1.4rem}
+  .jug{position:relative; width:84px; border:3px solid #9bc3e6; border-top:none;
+    border-radius:0 0 16px 16px; background:#f2f9ff; overflow:hidden}
+  .water{position:absolute; left:0; right:0; bottom:0; height:0;
+    background:linear-gradient(180deg,#66b3f6,#2f80ed); transition:height .45s ease;}
+  .water::after{content:""; position:absolute; top:0; left:0; right:0; height:5px; background:rgba(255,255,255,.35)}
+  .target{position:absolute; left:-4px; right:-4px; border-top:2px dashed #e24c4c; pointer-events:none}
+  .target span{position:absolute; right:0; top:-9px; font-size:.65rem; color:#e24c4c; font-weight:700; background:#fff; padding:0 2px}
+  .juglabel{font-weight:700}
+  .jugamt{color:var(--accent); font-weight:800}
+
+  /* ---- Main grid ---- */
+  .app{display:grid; grid-template-columns:1fr 240px; gap:1.2rem}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow)}
+  .panel h2{margin:0; padding:.9rem 1.1rem; font-size:1rem; border-bottom:1px solid var(--line)}
+  .workspace .drop{min-height:230px; padding:1rem; display:flex; flex-direction:column; gap:.55rem}
+  .workspace .drop.empty-hint{align-items:center; justify-content:center; text-align:center; color:var(--muted)}
+  .workspace.dragover .drop{background:#eef6ff}
+  .step{display:flex; align-items:center; gap:.5rem; background:#f3f8ff; border:1px solid #cfe0f6;
+    border-left:5px solid var(--accent); border-radius:10px; padding:.55rem .6rem; cursor:grab}
+  .step.run{background:#fff6e6; border-left-color:#333}
+  .step.fill{border-left-color:#2f80ed} .step.empty{border-left-color:#9aa6b2} .step.pour{border-left-color:#19a7a0}
+  .step .idx{color:var(--muted); font-weight:700; min-width:1.4rem}
+  .step .lbl{flex:1; font-weight:600}
+  .step .mv,.step .x{border:0; background:#e8f0fb; color:var(--muted); border-radius:6px; width:26px; height:26px; cursor:pointer; font-size:.95rem; line-height:1}
+  .step .mv:hover:not(:disabled){background:#d5e6fb; color:var(--ink)}
+  .step .mv:disabled{opacity:.3; cursor:default}
+  .step .x:hover{background:#ffe0e0; color:#c0392b}
+
+  .palette .blocks{padding:1rem; display:grid; grid-template-columns:1fr 1fr; gap:.55rem}
+  .block{color:#fff; border-radius:10px; padding:.6rem .4rem; font-weight:700; text-align:center; cursor:grab; border:0;
+    box-shadow:0 4px 10px rgba(21,48,74,.18); transition:transform .1s; touch-action:manipulation; font-size:.9rem}
+  .block:active{cursor:grabbing; transform:scale(.97)}
+  .block.fill{background:#2f80ed} .block.empty{background:#9aa6b2} .block.pour{background:#19a7a0}
+  .palette .hint{padding:0 1rem 1rem; color:var(--muted); font-size:.82rem}
+
+  .controls{display:flex; gap:.7rem; flex-wrap:wrap; margin-top:1.2rem; align-items:center}
+  .btn{border:0; border-radius:10px; padding:.7rem 1.3rem; font-weight:700; font-size:.95rem; cursor:pointer; background:#e6eefb; color:var(--ink)}
+  .btn:hover{filter:brightness(.97)}
+  .btn.play{background:#38b26b; color:#fff} .btn.step{background:var(--accent); color:#fff} .btn.solve{background:#8e5cf7; color:#fff}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  .resets{margin-left:auto; color:var(--muted); font-size:.9rem; font-weight:600}
+  .credit{text-align:center; color:var(--muted); font-size:.85rem; padding:2rem 1rem 2.5rem}
+  .credit a{color:var(--accent); text-decoration:none; font-weight:600}
+  .credit a:hover{text-decoration:underline}
+  .msg{margin-top:1rem; padding:.9rem 1.1rem; border-radius:10px; font-weight:600; display:none}
+  .msg.show{display:block}
+  .msg.ok{background:#e7f8ee; color:#2a8c53; border:1px solid #bce9cd}
+  .msg.info{background:#eef4fb; color:var(--muted); border:1px solid var(--line)}
+
+  @media(max-width:760px){ .app{grid-template-columns:1fr} .scene{gap:2rem} }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1 data-i18n="h1">💧 Water Jugs</h1>
+  <p data-i18n="sub">Measure an exact amount using two jugs — fill, empty and pour between them!</p>
+  <nav class="puznav">
+    <a href="puzzles.html" data-i18n="homeNav">🏠 Home</a>
+    <a href="frogs.html">🐸 Frogs</a>
+    <a href="river.html">🚣 River</a>
+    <a href="hanoi.html">🗼 Hanoi</a>
+    <a href="water.html" class="here">💧 Water</a>
+    <a href="robot.html">🤖 Robot</a>
+  </nav>
+  <div class="langrow">
+    <select id="lang" class="langsel" aria-label="Language / Idioma">
+      <option value="en">🌐 English</option>
+      <option value="pt">🌐 Português</option>
+    </select>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ===== SCENE ===== -->
+  <div class="board-panel">
+    <div class="board-head">
+      <span class="goal" data-i18n="goal">Goal: get exactly <strong id="goalAmt">4</strong> L in <em>either</em> jug (watch the red line).</span>
+      <span class="right">
+        <label><span data-i18n="jugsLabel">Jugs</span>:
+          <select id="preset">
+            <option value="5,3,4">5 L &amp; 3 L → 4 L</option>
+            <option value="8,5,7">8 L &amp; 5 L → 7 L</option>
+            <option value="9,4,6">9 L &amp; 4 L → 6 L</option>
+          </select>
+        </label>
+        <span class="goal"><span data-i18n="fewest">Fewest</span>: <strong id="minSteps">6</strong></span>
+        <span class="counter"><span data-i18n="steps">Steps</span>: <span class="n" id="count">0</span></span>
+      </span>
+    </div>
+    <div class="scene">
+      <div class="jugwrap">
+        <div class="faucet">🚰</div>
+        <div class="jug" id="jugA"><div class="target" id="tgtA"><span></span></div><div class="water" id="waterA"></div></div>
+        <div class="juglabel"><span data-i18n="jugA">Jug A</span> <span id="capA"></span></div>
+        <div class="jugamt"><span id="amtA">0</span> L</div>
+      </div>
+      <div class="jugwrap">
+        <div class="faucet">🚰</div>
+        <div class="jug" id="jugB"><div class="target" id="tgtB"><span></span></div><div class="water" id="waterB"></div></div>
+        <div class="juglabel"><span data-i18n="jugB">Jug B</span> <span id="capB"></span></div>
+        <div class="jugamt"><span id="amtB">0</span> L</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MAIN ===== -->
+  <div class="app">
+    <div class="panel workspace" id="workspace">
+      <h2 data-i18n="yourAlg">Your Algorithm</h2>
+      <div class="drop" id="drop"></div>
+    </div>
+    <div class="panel palette">
+      <h2 data-i18n="blocks">Blocks</h2>
+      <div class="blocks" id="palette">
+        <button class="block fill"  draggable="true" data-op="fillA">🚰 Fill A</button>
+        <button class="block fill"  draggable="true" data-op="fillB">🚰 Fill B</button>
+        <button class="block empty" draggable="true" data-op="emptyA">🪣 Empty A</button>
+        <button class="block empty" draggable="true" data-op="emptyB">🪣 Empty B</button>
+        <button class="block pour"  draggable="true" data-op="pourAB">➡️ Pour A→B</button>
+        <button class="block pour"  draggable="true" data-op="pourBA">⬅️ Pour B→A</button>
+      </div>
+      <p class="hint" data-i18n="hint">Tap a block (or drag it) to add it. Pouring stops when the source is empty or the other jug is full.</p>
+    </div>
+  </div>
+
+  <!-- ===== CONTROLS ===== -->
+  <div class="controls">
+    <button class="btn play" id="btnPlay" data-i18n="play">▶ Play</button>
+    <button class="btn step" id="btnStep" data-i18n="step">Step</button>
+    <button class="btn" id="btnResetBoard" data-i18n="reset">↺ Reset</button>
+    <button class="btn" id="btnClear" data-i18n="clear">🗑 Clear Blocks</button>
+    <button class="btn solve" id="btnSolve" style="display:none" data-i18n="solve">💡 Show Solution</button>
+    <span class="resets"><span data-i18n="resets">Resets</span>: <span id="resetNum">0</span></span>
+  </div>
+
+  <div class="msg" id="msg"></div>
+
+  <footer class="credit">Made with ❤️ by P3dr0mpp with <a href="https://claude.ai" target="_blank" rel="noopener">Claude.ai</a></footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const OPS = ['fillA','fillB','emptyA','emptyB','pourAB','pourBA'];
+  const LABEL = {fillA:'Fill A', fillB:'Fill B', emptyA:'Empty A', emptyB:'Empty B', pourAB:'Pour A → B', pourBA:'Pour B → A'};
+  const ICON  = {fillA:'🚰', fillB:'🚰', emptyA:'🪣', emptyB:'🪣', pourAB:'➡️', pourBA:'⬅️'};
+  const KIND  = {fillA:'fill', fillB:'fill', emptyA:'empty', emptyB:'empty', pourAB:'pour', pourBA:'pour'};
+  const SOLVE_AFTER = 10;
+
+  /* ---- Translations ---- */
+  const I18N = {
+    en: {
+      docTitle:'Water Jugs — Build the Algorithm',
+      h1:'💧 Water Jugs',
+      sub:'Measure an exact amount using two jugs — fill, empty and pour between them!',
+      homeNav:'🏠 Home',
+      goal:'Goal: get exactly <strong id="goalAmt">4</strong> L in <em>either</em> jug (watch the red line).',
+      jugsLabel:'Jugs', fewest:'Fewest', steps:'Steps', jugA:'Jug A', jugB:'Jug B',
+      yourAlg:'Your Algorithm', blocks:'Blocks',
+      hint:'Tap a block (or drag it) to add it. Pouring stops when the source is empty or the other jug is full.',
+      play:'▶ Play', step:'Step', reset:'↺ Reset', clear:'🗑 Clear Blocks', solve:'💡 Show Solution', resets:'Resets',
+      opLabel:{fillA:'Fill A', fillB:'Fill B', emptyA:'Empty A', emptyB:'Empty B', pourAB:'Pour A → B', pourBA:'Pour B → A'},
+      emptyHint:'👆 Tap a block (or drag it here) to build your plan',
+      addFirst:'Add some blocks first!',
+      solvedPlay:(tgt,n)=>'🎉 Exactly '+tgt+' L measured in '+n+' step'+(n===1?'':'s')+'!',
+      notYet:(a,b,tgt)=>'Program finished — you have '+a+' L and '+b+' L, but not '+tgt+' L yet. Keep trying! 💧',
+      solvedStep:tgt=>'🎉 Exactly '+tgt+' L — nicely stepped!',
+      endNotYet:(a,b,tgt)=>'Reached the end — '+a+' L / '+b+' L, not '+tgt+' L yet.',
+      endOfProg:'End of program. Press Reset to run again.'
+    },
+    pt: {
+      docTitle:'Jarros de Água — Constrói o Algoritmo',
+      h1:'💧 Jarros de Água',
+      sub:'Mede uma quantidade exata usando dois jarros — enche, esvazia e verte entre eles!',
+      homeNav:'🏠 Início',
+      goal:'Objetivo: obter exatamente <strong id="goalAmt">4</strong> L em <em>qualquer</em> um dos jarros (vê a linha vermelha).',
+      jugsLabel:'Jarros', fewest:'Mínimo', steps:'Passos', jugA:'Jarro A', jugB:'Jarro B',
+      yourAlg:'O Teu Algoritmo', blocks:'Blocos',
+      hint:'Toca num bloco (ou arrasta-o) para o adicionar. O verter para quando a origem fica vazia ou o outro jarro fica cheio.',
+      play:'▶ Play', step:'Passo', reset:'↺ Reiniciar', clear:'🗑 Limpar Blocos', solve:'💡 Ver Solução', resets:'Reinícios',
+      opLabel:{fillA:'Encher A', fillB:'Encher B', emptyA:'Esvaziar A', emptyB:'Esvaziar B', pourAB:'Verter A → B', pourBA:'Verter B → A'},
+      emptyHint:'👆 Toca num bloco (ou arrasta-o para aqui) para construir o teu plano',
+      addFirst:'Adiciona alguns blocos primeiro!',
+      solvedPlay:(tgt,n)=>'🎉 Exatamente '+tgt+' L medidos em '+n+' passo'+(n===1?'':'s')+'!',
+      notYet:(a,b,tgt)=>'O programa terminou — tens '+a+' L e '+b+' L, mas ainda não '+tgt+' L. Continua a tentar! 💧',
+      solvedStep:tgt=>'🎉 Exatamente '+tgt+' L — bem feito, passo a passo!',
+      endNotYet:(a,b,tgt)=>'Chegaste ao fim — '+a+' L / '+b+' L, ainda não '+tgt+' L.',
+      endOfProg:'Fim do programa. Carrega em Reiniciar para correr outra vez.'
+    }
+  };
+  let LANG = 'en';
+  let T = I18N.en;
+
+  let CAP_A=5, CAP_B=3, TARGET=4;
+  let UNIT = 26;                       // px per litre (set per preset so jugs fit)
+  let state = {a:0, b:0};
+  let program = [];
+  let running=false, stepPc=0, resetCount=0;
+
+  const $ = id => document.getElementById(id);
+  const dropEl=$('drop'), msgEl=$('msg'), countEl=$('count');
+
+  /* ---- engine ---- */
+  function apply(s, op){
+    let a=s.a, b=s.b;
+    switch(op){
+      case 'fillA':  a=CAP_A; break;
+      case 'fillB':  b=CAP_B; break;
+      case 'emptyA': a=0; break;
+      case 'emptyB': b=0; break;
+      case 'pourAB': { const p=Math.min(a, CAP_B-b); a-=p; b+=p; break; }
+      case 'pourBA': { const p=Math.min(b, CAP_A-a); b-=p; a+=p; break; }
+    }
+    return {a,b};
+  }
+  function isWin(s){ return s.a===TARGET || s.b===TARGET; }
+
+  /* ---- generic BFS solver (the point of this puzzle!) ---- */
+  function solve(){
+    const key=s=>s.a+','+s.b;
+    const start={a:0,b:0};
+    const q=[{s:start, path:[]}]; const seen=new Set([key(start)]);
+    while(q.length){
+      const {s,path}=q.shift();
+      if(isWin(s)) return path;
+      for(const op of OPS){ const ns=apply(s,op); const k=key(ns);
+        if(!seen.has(k)){ seen.add(k); q.push({s:ns, path:path.concat(op)}); } }
+    }
+    return [];
+  }
+
+  /* ---- render ---- */
+  function sizeJugs(){
+    UNIT = Math.min(26, Math.floor(230 / Math.max(CAP_A, CAP_B)));
+    $('jugA').style.height = CAP_A*UNIT + 'px';
+    $('jugB').style.height = CAP_B*UNIT + 'px';
+    $('capA').textContent = '('+CAP_A+' L)';
+    $('capB').textContent = '('+CAP_B+' L)';
+    // target lines (only if target fits in that jug)
+    placeTarget('tgtA', CAP_A);
+    placeTarget('tgtB', CAP_B);
+    $('goalAmt').textContent = TARGET;
+  }
+  function placeTarget(id, cap){
+    const t=$(id);
+    if(TARGET<=cap){ t.style.display='block'; t.style.bottom = (TARGET*UNIT)+'px'; t.querySelector('span').textContent = TARGET+' L'; }
+    else { t.style.display='none'; }
+  }
+  function renderState(){
+    $('waterA').style.height = state.a*UNIT + 'px';
+    $('waterB').style.height = state.b*UNIT + 'px';
+    $('amtA').textContent = state.a;
+    $('amtB').textContent = state.b;
+  }
+
+  const wait = ms => new Promise(r=>setTimeout(r,ms));
+  async function doStep(op){ state = apply(state, op); renderState(); await wait(520); }
+
+  /* ---- program UI ---- */
+  function renderProgram(run=-1){
+    dropEl.innerHTML='';
+    if(!program.length){ dropEl.classList.add('empty-hint');
+      dropEl.innerHTML='<div>'+T.emptyHint+'</div>'; return; }
+    dropEl.classList.remove('empty-hint');
+    program.forEach((op,i)=>{
+      const s=document.createElement('div');
+      s.className='step '+KIND[op]+(i===run?' run':'');
+      s.draggable=true; s.dataset.index=i;
+      s.innerHTML='<span class="idx">'+(i+1)+'</span><span class="lbl">'+ICON[op]+' '+T.opLabel[op]+'</span>'+
+        '<button class="mv" title="Up" data-up="'+i+'"'+(i===0?' disabled':'')+'>↑</button>'+
+        '<button class="mv" title="Down" data-down="'+i+'"'+(i===program.length-1?' disabled':'')+'>↓</button>'+
+        '<button class="x" title="Remove" data-del="'+i+'">✕</button>';
+      dropEl.appendChild(s);
+    });
+  }
+  function showMsg(t,type){ msgEl.className='msg show '+type; msgEl.textContent=t; }
+  function clearMsg(){ msgEl.className='msg'; }
+  function setCount(n){ countEl.textContent=n; }
+  function resetScene(){ state={a:0,b:0}; renderState(); clearMsg(); setCount(0); }
+  function setRunning(on){ running=on; $('btnPlay').disabled=on; $('btnStep').disabled=on; }
+
+  /* ---- run ---- */
+  async function play(){
+    if(running) return;
+    if(!program.length){ showMsg(T.addFirst,'info'); return; }
+    resetScene(); setRunning(true);
+    let steps=0;
+    for(let i=0;i<program.length;i++){
+      renderProgram(i);
+      await doStep(program[i]);
+      steps++; setCount(steps);
+      if(isWin(state)){ renderProgram(-1); showMsg(T.solvedPlay(TARGET, steps),'ok'); setRunning(false); return; }
+    }
+    renderProgram(-1);
+    showMsg(T.notYet(state.a, state.b, TARGET),'info');
+    setRunning(false);
+  }
+  async function stepOnce(){
+    if(running) return;
+    if(!program.length){ showMsg(T.addFirst,'info'); return; }
+    if(stepPc===0) resetScene();
+    if(stepPc>=program.length){ showMsg(T.endOfProg,'info'); return; }
+    setRunning(true);
+    const i=stepPc; renderProgram(i);
+    await doStep(program[i]); setCount(i+1);
+    stepPc++;
+    if(isWin(state)){ showMsg(T.solvedStep(TARGET),'ok'); stepPc=0; }
+    else if(stepPc>=program.length){ showMsg(T.endNotYet(state.a, state.b, TARGET),'info'); }
+    setRunning(false);
+  }
+
+  /* ---- drag & drop + tap ---- */
+  const paletteEl=$('palette');
+  paletteEl.addEventListener('dragstart', e=>{ const b=e.target.closest('.block'); if(!b) return;
+    e.dataTransfer.setData('text/plain', JSON.stringify({src:'palette', op:b.dataset.op})); });
+  paletteEl.addEventListener('click', e=>{ const b=e.target.closest('.block'); if(!b) return;
+    program.push(b.dataset.op); stepPc=0; renderProgram(); clearMsg(); });
+  dropEl.addEventListener('dragstart', e=>{ const s=e.target.closest('.step'); if(!s) return;
+    e.dataTransfer.setData('text/plain', JSON.stringify({src:'reorder', index:+s.dataset.index})); });
+  const ws=$('workspace');
+  ['dragenter','dragover'].forEach(ev=>dropEl.addEventListener(ev,e=>{ e.preventDefault(); ws.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(ev=>dropEl.addEventListener(ev,()=>ws.classList.remove('dragover')));
+  dropEl.addEventListener('drop', e=>{ e.preventDefault();
+    let d; try{ d=JSON.parse(e.dataTransfer.getData('text/plain')); }catch(_){ return; }
+    const t=e.target.closest('.step'); const di=t?+t.dataset.index:program.length;
+    if(d.src==='palette'){ program.splice(di,0,d.op); }
+    else if(d.src==='reorder'){ const [m]=program.splice(d.index,1); const adj=d.index<di?di-1:di; program.splice(adj,0,m); }
+    stepPc=0; renderProgram();
+  });
+  dropEl.addEventListener('click', e=>{ const d=e.target.dataset;
+    if(d.del!==undefined){ program.splice(+d.del,1); }
+    else if(d.up!==undefined){ const i=+d.up; if(i>0)[program[i-1],program[i]]=[program[i],program[i-1]]; }
+    else if(d.down!==undefined){ const i=+d.down; if(i<program.length-1)[program[i+1],program[i]]=[program[i],program[i+1]]; }
+    else return;
+    stepPc=0; renderProgram();
+  });
+
+  /* ---- buttons ---- */
+  function bumpReset(){ resetCount++; $('resetNum').textContent=resetCount;
+    if(resetCount>=SOLVE_AFTER) $('btnSolve').style.display=''; }
+  $('btnPlay').addEventListener('click', play);
+  $('btnStep').addEventListener('click', stepOnce);
+  $('btnResetBoard').addEventListener('click', ()=>{ if(running) return; stepPc=0; resetScene(); renderProgram(); bumpReset(); });
+  $('btnClear').addEventListener('click', ()=>{ if(running) return; program=[]; stepPc=0; renderProgram(); clearMsg(); bumpReset(); });
+  $('btnSolve').addEventListener('click', ()=>{ if(running) return; program=solve(); stepPc=0; renderProgram(); play(); });
+  $('preset').addEventListener('change', e=>{
+    if(running) return;
+    const [a,b,t]=e.target.value.split(',').map(Number);
+    CAP_A=a; CAP_B=b; TARGET=t;
+    program=[]; stepPc=0;
+    sizeJugs(); resetScene(); renderProgram();
+    $('minSteps').textContent = solve().length;
+  });
+
+  /* ---- language ---- */
+  const langSel = $('lang');
+  function applyLang(lang){
+    LANG = I18N[lang] ? lang : 'en';
+    T = I18N[LANG];
+    document.documentElement.lang = LANG;
+    document.title = T.docTitle;
+    document.querySelectorAll('[data-i18n]').forEach(el=>{
+      const k = el.getAttribute('data-i18n');
+      if(T[k] != null) el.innerHTML = T[k];
+    });
+    sizeJugs();                 // re-fills caps / target line / #goalAmt (recreated by the goal text)
+    renderState();
+    document.querySelectorAll('#palette .block').forEach(b=>{ b.textContent = ICON[b.dataset.op]+' '+T.opLabel[b.dataset.op]; });
+    $('resetNum').textContent = resetCount;
+    renderProgram();
+    $('minSteps').textContent = solve().length;
+    try{ localStorage.setItem('lang', lang); }catch(_){}
+    langSel.value = LANG;
+  }
+  langSel.addEventListener('change', e=> applyLang(e.target.value));
+
+  /* ---- init ---- */
+  resetScene();
+  let savedLang; try{ savedLang = localStorage.getItem('lang'); }catch(_){}
+  applyLang(savedLang || ((navigator.language||'').toLowerCase().startsWith('pt') ? 'pt' : 'en'));
+})();
+</script>
+</body>
+</html>

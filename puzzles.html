@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Code Puzzles — Learn to Code by Solving Puzzles</title>
+<meta name="description" content="A collection of classic algorithm puzzles for kids — build solutions from blocks and watch them run. Frogs, River Crossing, Tower of Hanoi, Water Jugs.">
+<style>
+  :root{
+    --bg:#eef4fb; --panel:#ffffff; --ink:#15304a; --muted:#5b7089;
+    --line:#d7e2f0; --accent:#2f80ed; --accent-dark:#1f63c4;
+    --radius:16px; --shadow:0 12px 32px rgba(21,48,74,.14);
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--ink); min-height:100vh;}
+  a{color:var(--accent); text-decoration:none}
+  .wrap{max-width:1040px; margin:0 auto; padding:0 1.2rem}
+
+  /* ---- Hero ---- */
+  .hero{
+    text-align:center; color:#fff; padding:3.4rem 1.2rem 5.5rem;
+    background:radial-gradient(800px 300px at 80% -10%,rgba(255,255,255,.25),transparent),
+               linear-gradient(135deg,#2f80ed,#8e5cf7);
+    position:relative;
+  }
+  .hero .emoji{font-size:clamp(2.6rem,7vw,4rem); letter-spacing:.3rem}
+  .hero h1{margin:.6rem 0 .5rem; font-size:clamp(2rem,5vw,3rem); line-height:1.1}
+  .hero p{margin:0 auto; max-width:560px; font-size:1.15rem; color:rgba(255,255,255,.92)}
+  .hero .wave{position:absolute; bottom:-1px; left:0; width:100%; display:block}
+
+  /* ---- Language selector ---- */
+  .langsel{position:absolute; top:14px; right:16px; display:flex; align-items:center; gap:.4rem; color:#fff; font-size:.85rem}
+  .langsel select{
+    font:inherit; font-size:.85rem; color:#fff; background:rgba(255,255,255,.18);
+    border:1px solid rgba(255,255,255,.5); border-radius:999px; padding:.3rem .7rem; cursor:pointer;
+  }
+  .langsel select option{color:#15304a}
+
+  /* ---- Cards ---- */
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:1.5rem; margin-top:-3.5rem; position:relative; z-index:2}
+  .card{
+    background:var(--panel); border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:1.8rem 1.6rem 1.6rem; display:flex; flex-direction:column; border:1px solid var(--line);
+    transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .card:hover{transform:translateY(-6px); box-shadow:0 20px 44px rgba(21,48,74,.2)}
+  .card .ico{font-size:3rem; line-height:1}
+  .card h2{margin:.7rem 0 .3rem; font-size:1.4rem}
+  .card .concept{display:inline-block; align-self:flex-start; font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--accent); background:#eaf1fe; padding:.25rem .6rem; border-radius:999px; margin-bottom:.7rem}
+  .card p{color:var(--muted); margin:0 0 1.4rem; flex:1}
+  .card .play{display:inline-block; text-align:center; background:var(--accent); color:#fff; font-weight:700;
+    padding:.75rem 1.2rem; border-radius:10px; transition:background .15s}
+  .card .play:hover{background:var(--accent-dark)}
+
+  /* ---- How it works ---- */
+  .how{margin:4rem 0 1rem; text-align:center}
+  .how h3{font-size:1.6rem; margin:0 0 1.8rem}
+  .steps{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1.4rem}
+  .step{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:1.5rem}
+  .step .n{width:40px; height:40px; margin:0 auto .8rem; border-radius:50%; background:#eaf1fe; color:var(--accent);
+    display:grid; place-items:center; font-weight:800; font-size:1.2rem}
+  .step h4{margin:.2rem 0 .4rem}
+  .step p{color:var(--muted); margin:0; font-size:.95rem}
+
+  footer{text-align:center; color:var(--muted); padding:3rem 1.2rem 2.5rem; font-size:.9rem}
+  footer a{color:var(--accent); font-weight:600}
+  footer a:hover{text-decoration:underline}
+
+  @media(max-width:520px){ .cards{margin-top:-2rem} }
+</style>
+</head>
+<body>
+
+  <header class="hero">
+    <div class="langsel">
+      🌐
+      <select id="lang" aria-label="Language / Idioma">
+        <option value="en">English</option>
+        <option value="pt">Português</option>
+      </select>
+    </div>
+    <div class="emoji">🐸 🚣 🗼 💧</div>
+    <h1 data-i18n="heroH1">Learn to Code by Solving Puzzles</h1>
+    <p data-i18n="heroP">Pick a classic puzzle, build a solution out of blocks, then press <strong>Play</strong> and watch your algorithm come to life.</p>
+    <svg class="wave" viewBox="0 0 1440 60" preserveAspectRatio="none" height="40" aria-hidden="true">
+      <path d="M0,40 C360,0 1080,80 1440,30 L1440,60 L0,60 Z" fill="#eef4fb"/>
+    </svg>
+  </header>
+
+  <main class="wrap">
+    <section class="cards">
+      <article class="card">
+        <div class="ico">🐸</div>
+        <span class="concept" data-i18n="frogConcept">Sequencing</span>
+        <h2 data-i18n="frogTitle">Leaping Frogs</h2>
+        <p data-i18n="frogP">Three green and three orange frogs need to swap sides. Line up the right moves in the right order to get them all across.</p>
+        <a class="play" href="frogs.html" data-i18n="frogPlay">Play Frogs →</a>
+      </article>
+
+      <article class="card">
+        <div class="ico">🚣</div>
+        <span class="concept" data-i18n="riverConcept">Rules &amp; Logic</span>
+        <h2 data-i18n="riverTitle">River Crossing</h2>
+        <p data-i18n="riverP">Ferry the wolf, the sheep and the lettuce across — but never leave a pair alone that would end in a snack. Learn about illegal states.</p>
+        <a class="play" href="river.html" data-i18n="riverPlay">Play River →</a>
+      </article>
+
+      <article class="card">
+        <div class="ico">🗼</div>
+        <span class="concept" data-i18n="hanoiConcept">Recursion</span>
+        <h2 data-i18n="hanoiTitle">Tower of Hanoi</h2>
+        <p data-i18n="hanoiP">Move a stack of discs to the last peg, never putting a big disc on a small one. Discover why the moves grow so fast!</p>
+        <a class="play" href="hanoi.html" data-i18n="hanoiPlay">Play Hanoi →</a>
+      </article>
+
+      <article class="card">
+        <div class="ico">💧</div>
+        <span class="concept" data-i18n="waterConcept">Search</span>
+        <h2 data-i18n="waterTitle">Water Jugs</h2>
+        <p data-i18n="waterP">Measure an exact amount using just two odd-sized jugs. Fill, empty and pour your way to the goal — the classic "Die Hard" puzzle.</p>
+        <a class="play" href="water.html" data-i18n="waterPlay">Play Water Jugs →</a>
+      </article>
+
+      <article class="card">
+        <div class="ico">🤖</div>
+        <span class="concept" data-i18n="robotConcept">Directions</span>
+        <h2 data-i18n="robotTitle">Robot Maze</h2>
+        <p data-i18n="robotP">Steer a robot to the flag with Forward and turn commands. Turning depends on the way it's facing — great for thinking in steps.</p>
+        <a class="play" href="robot.html" data-i18n="robotPlay">Play Robot Maze →</a>
+      </article>
+    </section>
+
+    <section class="how">
+      <h3 data-i18n="howTitle">How it works</h3>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><h4 data-i18n="step1T">Build</h4><p data-i18n="step1P">Tap or drag command blocks to build your algorithm, step by step.</p></div>
+        <div class="step"><div class="n">2</div><h4 data-i18n="step2T">Run</h4><p data-i18n="step2P">Press Play to watch it run — or Step through one block at a time.</p></div>
+        <div class="step"><div class="n">3</div><h4 data-i18n="step3T">Fix &amp; learn</h4><p data-i18n="step3P">If a move breaks the rules, you get a friendly hint. Tweak and try again!</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer data-i18n="footer">Made with ❤️ by P3dr0mpp with <a href="https://claude.ai" target="_blank" rel="noopener">Claude.ai</a></footer>
+
+<script>
+(function(){
+  "use strict";
+  const I18N = {
+    en: {
+      docTitle: "Code Puzzles — Learn to Code by Solving Puzzles",
+      heroH1: "Learn to Code by Solving Puzzles",
+      heroP: "Pick a classic puzzle, build a solution out of blocks, then press <strong>Play</strong> and watch your algorithm come to life.",
+      frogConcept: "Sequencing", frogTitle: "Leaping Frogs",
+      frogP: "Three green and three orange frogs need to swap sides. Line up the right moves in the right order to get them all across.",
+      frogPlay: "Play Frogs →",
+      riverConcept: "Rules &amp; Logic", riverTitle: "River Crossing",
+      riverP: "Ferry the wolf, the sheep and the lettuce across — but never leave a pair alone that would end in a snack. Learn about illegal states.",
+      riverPlay: "Play River →",
+      hanoiConcept: "Recursion", hanoiTitle: "Tower of Hanoi",
+      hanoiP: "Move a stack of discs to the last peg, never putting a big disc on a small one. Discover why the moves grow so fast!",
+      hanoiPlay: "Play Hanoi →",
+      waterConcept: "Search", waterTitle: "Water Jugs",
+      waterP: "Measure an exact amount using just two odd-sized jugs. Fill, empty and pour your way to the goal — the classic “Die Hard” puzzle.",
+      waterPlay: "Play Water Jugs →",
+      robotConcept: "Directions", robotTitle: "Robot Maze",
+      robotP: "Steer a robot to the flag with Forward and turn commands. Turning depends on the way it's facing — great for thinking in steps.",
+      robotPlay: "Play Robot Maze →",
+      howTitle: "How it works",
+      step1T: "Build", step1P: "Tap or drag command blocks to build your algorithm, step by step.",
+      step2T: "Run",   step2P: "Press Play to watch it run — or Step through one block at a time.",
+      step3T: "Fix &amp; learn", step3P: "If a move breaks the rules, you get a friendly hint. Tweak and try again!",
+      footer: "Made with ❤️ by P3dr0mpp with <a href=\"https://claude.ai\" target=\"_blank\" rel=\"noopener\">Claude.ai</a>"
+    },
+    pt: {
+      docTitle: "Puzzles de Código — Aprende a Programar a Resolver Puzzles",
+      heroH1: "Aprende a Programar a Resolver Puzzles",
+      heroP: "Escolhe um puzzle clássico, constrói uma solução com blocos e carrega em <strong>Play</strong> para ver o teu algoritmo ganhar vida.",
+      frogConcept: "Sequência", frogTitle: "Rãs Saltitantes",
+      frogP: "Três rãs verdes e três cor de laranja precisam de trocar de lado. Ordena os movimentos certos na sequência certa para as levar todas para o outro lado.",
+      frogPlay: "Jogar Rãs →",
+      riverConcept: "Regras e Lógica", riverTitle: "Travessia do Rio",
+      riverP: "Transporta o lobo, a ovelha e a alface para o outro lado — mas nunca deixes sozinho um par que acabe em lanche. Aprende sobre estados inválidos.",
+      riverPlay: "Jogar Travessia →",
+      hanoiConcept: "Recursão", hanoiTitle: "Torre de Hanói",
+      hanoiP: "Move a pilha de discos para o último pino, nunca pondo um disco grande sobre um pequeno. Descobre porque é que os movimentos crescem tão depressa!",
+      hanoiPlay: "Jogar Hanói →",
+      waterConcept: "Pesquisa", waterTitle: "Jarros de Água",
+      waterP: "Mede uma quantidade exata usando apenas dois jarros de tamanhos estranhos. Enche, esvazia e verte até chegares ao objetivo — o clássico puzzle do “Die Hard”.",
+      waterPlay: "Jogar Jarros →",
+      robotConcept: "Direções", robotTitle: "Labirinto do Robô",
+      robotP: "Conduz um robô até à bandeira com Avançar e viragens. Virar depende da direção em que está virado — ótimo para pensar por passos.",
+      robotPlay: "Jogar Robô →",
+      howTitle: "Como funciona",
+      step1T: "Constrói", step1P: "Toca ou arrasta blocos de comandos para construir o teu algoritmo, passo a passo.",
+      step2T: "Executa", step2P: "Carrega em Play para o ver a correr — ou avança um bloco de cada vez.",
+      step3T: "Corrige e aprende", step3P: "Se um movimento quebrar as regras, recebes uma dica simpática. Ajusta e tenta outra vez!",
+      footer: "Feito com ❤️ por P3dr0mpp com <a href=\"https://claude.ai\" target=\"_blank\" rel=\"noopener\">Claude.ai</a>"
+    }
+  };
+
+  const sel = document.getElementById('lang');
+  function applyLang(lang){
+    const d = I18N[lang] || I18N.en;
+    document.documentElement.lang = lang;
+    document.title = d.docTitle;
+    document.querySelectorAll('[data-i18n]').forEach(el=>{
+      const k = el.getAttribute('data-i18n');
+      if(d[k] != null) el.innerHTML = d[k];
+    });
+    try{ localStorage.setItem('lang', lang); }catch(_){}
+    sel.value = lang;
+  }
+
+  // initial language: saved choice → browser language → English
+  let saved;
+  try{ saved = localStorage.getItem('lang'); }catch(_){}
+  const initial = saved || ((navigator.language||'').toLowerCase().startsWith('pt') ? 'pt' : 'en');
+  applyLang(initial);
+
+  sel.addEventListener('change', e=> applyLang(e.target.value));
+})();
+</script>
+</body>
+</html>

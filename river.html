@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>River Crossing — Build the Algorithm</title>
+<style>
+  :root{
+    --bg:#eef4fb; --panel:#ffffff; --ink:#15304a; --muted:#5b7089;
+    --line:#d7e2f0; --accent:#2f80ed;
+    --wolf:#6b7280; --sheep:#e4a93c; --lettuce:#4caf50; --farmer:#8e5cf7;
+    --radius:14px; --shadow:0 10px 28px rgba(21,48,74,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(180deg,#f6fafe,var(--bg)); color:var(--ink); min-height:100vh;}
+  header.top{text-align:center; padding:1.3rem 1rem .4rem}
+  header.top h1{margin:0; font-size:clamp(1.5rem,3vw,2.1rem)}
+  header.top p{margin:.3rem 0 0; color:var(--muted)}
+  .puznav{display:flex; gap:.6rem; justify-content:center; margin:.6rem 0 0}
+  .puznav a{font-size:.9rem; text-decoration:none; color:var(--muted); border:1px solid var(--line); padding:.3rem .8rem; border-radius:999px}
+  .puznav a.here{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .langrow{text-align:center; margin-top:.6rem}
+  .langsel{font:inherit; font-size:.85rem; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:999px; padding:.3rem .8rem; cursor:pointer}
+  .wrap{max-width:1080px; margin:0 auto; padding:1rem 1.2rem 3rem}
+
+  /* ---- Scene (top) ---- */
+  .scene-panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:1.2rem 1.4rem 1rem; margin-bottom:1.2rem;}
+  .scene-head{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.9rem}
+  .scene-head .goal{color:var(--muted); font-size:.95rem}
+  .counter{font-weight:700}
+  .counter .n{color:var(--accent); font-size:1.3rem}
+  .scene{display:flex; align-items:stretch; height:180px; border-radius:12px; overflow:hidden; border:1px solid var(--line)}
+  .bank{width:92px; flex:0 0 92px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.35rem; padding:.4rem 0}
+  .bank.left{background:linear-gradient(180deg,#eaf6e3,#d9edcb)}
+  .bank.right{background:linear-gradient(180deg,#eaf6e3,#d9edcb)}
+  .river{position:relative; flex:1; background:linear-gradient(180deg,#bfe3fb,#8ec9f2);}
+  .river::before{content:""; position:absolute; inset:0; background:
+    repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 10px,transparent 10px 24px);}
+  .boat{position:absolute; bottom:12px; left:2%; width:32%;
+    display:flex; align-items:center; justify-content:center; gap:.3rem;
+    background:#8a5a2b; border-radius:6px 6px 12px 12px; padding:.3rem; min-height:54px;
+    box-shadow:0 5px 10px rgba(0,0,0,.2); transition:left .75s ease;}
+  .boat::after{content:"🚣"; position:absolute; top:-18px; left:50%; transform:translateX(-50%); font-size:1rem; opacity:.0}
+  .boat.right{left:66%}
+
+  .tok{display:flex; flex-direction:column; align-items:center; width:46px; user-select:none}
+  .tok .emoji{font-size:1.8rem; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))}
+  .tok .tlabel{font-size:.62rem; font-weight:700; color:#fff; background:rgba(21,48,74,.55); padding:0 .3rem; border-radius:4px; margin-top:1px}
+  .bank .tok .tlabel{background:rgba(21,48,74,.45)}
+  .tok.bad .emoji{animation:shake .5s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+  /* ---- Main grid ---- */
+  .app{display:grid; grid-template-columns:1fr 240px; gap:1.2rem}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow)}
+  .panel h2{margin:0; padding:.9rem 1.1rem; font-size:1rem; border-bottom:1px solid var(--line)}
+  .workspace .drop{min-height:230px; padding:1rem; display:flex; flex-direction:column; gap:.55rem}
+  .workspace .drop.empty-hint{align-items:center; justify-content:center; text-align:center; color:var(--muted)}
+  .workspace.dragover .drop{background:#eef6ff}
+  .step{display:flex; align-items:center; gap:.5rem; background:#f3f8ff; border:1px solid #cfe0f6;
+    border-left:5px solid var(--accent); border-radius:10px; padding:.55rem .6rem; cursor:grab}
+  .step.run{background:#fff6e6; border-left-color:#333}
+  .step.wolf{border-left-color:var(--wolf)} .step.sheep{border-left-color:var(--sheep)}
+  .step.lettuce{border-left-color:var(--lettuce)} .step.alone{border-left-color:var(--accent)}
+  .step .idx{color:var(--muted); font-weight:700; min-width:1.4rem}
+  .step .lbl{flex:1; font-weight:600}
+  .step .mv,.step .x{border:0; background:#e8f0fb; color:var(--muted); border-radius:6px; width:26px; height:26px; cursor:pointer; font-size:.95rem; line-height:1}
+  .step .mv:hover:not(:disabled){background:#d5e6fb; color:var(--ink)}
+  .step .mv:disabled{opacity:.3; cursor:default}
+  .step .x:hover{background:#ffe0e0; color:#c0392b}
+
+  .palette .blocks{padding:1rem; display:flex; flex-direction:column; gap:.55rem}
+  .block{color:#fff; border-radius:10px; padding:.6rem .8rem; font-weight:700; text-align:left; cursor:grab; border:0;
+    box-shadow:0 4px 10px rgba(21,48,74,.18); transition:transform .1s; touch-action:manipulation}
+  .block:active{cursor:grabbing; transform:scale(.97)}
+  .block.wolf{background:var(--wolf)} .block.sheep{background:var(--sheep)}
+  .block.lettuce{background:var(--lettuce)} .block.alone{background:var(--accent)}
+  .palette .hint{padding:0 1rem 1rem; color:var(--muted); font-size:.82rem}
+
+  .controls{display:flex; gap:.7rem; flex-wrap:wrap; margin-top:1.2rem; align-items:center}
+  .btn{border:0; border-radius:10px; padding:.7rem 1.3rem; font-weight:700; font-size:.95rem; cursor:pointer; background:#e6eefb; color:var(--ink)}
+  .btn:hover{filter:brightness(.97)}
+  .btn.play{background:#38b26b; color:#fff} .btn.step{background:var(--accent); color:#fff} .btn.solve{background:#8e5cf7; color:#fff}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  .resets{margin-left:auto; color:var(--muted); font-size:.9rem; font-weight:600}
+  .credit{text-align:center; color:var(--muted); font-size:.85rem; padding:2rem 1rem 2.5rem}
+  .credit a{color:var(--accent); text-decoration:none; font-weight:600}
+  .credit a:hover{text-decoration:underline}
+  .msg{margin-top:1rem; padding:.9rem 1.1rem; border-radius:10px; font-weight:600; display:none}
+  .msg.show{display:block}
+  .msg.ok{background:#e7f8ee; color:#2a8c53; border:1px solid #bce9cd}
+  .msg.err{background:#fdecec; color:#c0392b; border:1px solid #f6c9c9}
+  .msg.info{background:#eef4fb; color:var(--muted); border:1px solid var(--line)}
+
+  @media(max-width:760px){
+    .app{grid-template-columns:1fr}
+    .palette .blocks{flex-direction:row; flex-wrap:wrap}
+    .block{flex:1; min-width:130px}
+    .bank{flex-basis:70px; width:70px}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1 data-i18n="h1">🚣 River Crossing</h1>
+  <p data-i18n="sub">Get the wolf, the sheep and the lettuce across — without any snacking!</p>
+  <nav class="puznav">
+    <a href="puzzles.html" data-i18n="homeNav">🏠 Home</a>
+    <a href="frogs.html">🐸 Frogs</a>
+    <a href="river.html" class="here">🚣 River</a>
+    <a href="hanoi.html">🗼 Hanoi</a>
+    <a href="water.html">💧 Water</a>
+    <a href="robot.html">🤖 Robot</a>
+  </nav>
+  <div class="langrow">
+    <select id="lang" class="langsel" aria-label="Language / Idioma">
+      <option value="en">🌐 English</option>
+      <option value="pt">🌐 Português</option>
+    </select>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ===== SCENE ===== -->
+  <div class="scene-panel">
+    <div class="scene-head">
+      <span class="goal" data-i18n="goal">Rules: the boat carries the farmer + <strong>one</strong> thing. Never leave 🐺&amp;🐑 or 🐑&amp;🥬 alone together. Solve it in 7 trips!</span>
+      <span class="counter"><span data-i18n="trips">Trips</span>: <span class="n" id="count">0</span></span>
+    </div>
+    <div class="scene">
+      <div class="bank left" id="bankL"></div>
+      <div class="river">
+        <div class="boat" id="boat"></div>
+      </div>
+      <div class="bank right" id="bankR"></div>
+    </div>
+  </div>
+
+  <!-- ===== MAIN ===== -->
+  <div class="app">
+    <div class="panel workspace" id="workspace">
+      <h2 data-i18n="yourAlg">Your Algorithm</h2>
+      <div class="drop" id="drop"></div>
+    </div>
+    <div class="panel palette">
+      <h2 data-i18n="blocks">Blocks</h2>
+      <div class="blocks" id="palette">
+        <button class="block sheep"   draggable="true" data-act="sheep">🐑 Take Sheep</button>
+        <button class="block wolf"    draggable="true" data-act="wolf">🐺 Take Wolf</button>
+        <button class="block lettuce" draggable="true" data-act="lettuce">🥬 Take Lettuce</button>
+        <button class="block alone"   draggable="true" data-act="alone">🚣 Cross alone</button>
+      </div>
+      <p class="hint" data-i18n="hint">Tap a block (or drag it) to add it. The farmer rows across carrying that one thing — or nothing.</p>
+    </div>
+  </div>
+
+  <!-- ===== CONTROLS ===== -->
+  <div class="controls">
+    <button class="btn play" id="btnPlay" data-i18n="play">▶ Play</button>
+    <button class="btn step" id="btnStep" data-i18n="step">Step</button>
+    <button class="btn" id="btnResetBoard" data-i18n="reset">↺ Reset</button>
+    <button class="btn" id="btnClear" data-i18n="clear">🗑 Clear Blocks</button>
+    <button class="btn solve" id="btnSolve" style="display:none" data-i18n="solve">💡 Show Solution</button>
+    <span class="resets"><span data-i18n="resets">Resets</span>: <span id="resetNum">0</span></span>
+  </div>
+
+  <div class="msg" id="msg"></div>
+
+  <footer class="credit">Made with ❤️ by P3dr0mpp with <a href="https://claude.ai" target="_blank" rel="noopener">Claude.ai</a></footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const START = {farmer:'L', wolf:'L', sheep:'L', lettuce:'L'};
+  const ITEMS = ['farmer','wolf','sheep','lettuce'];
+  const EMOJI = {farmer:'👨‍🌾', wolf:'🐺', sheep:'🐑', lettuce:'🥬'};
+  const LABEL = {farmer:'Farmer', wolf:'Wolf', sheep:'Sheep', lettuce:'Lettuce'};
+  const SOLUTION = ['sheep','alone','wolf','sheep','lettuce','alone','sheep'];  // verified, 7 trips
+  const SOLVE_AFTER = 10;
+
+  /* ---- Translations ---- */
+  const I18N = {
+    en: {
+      docTitle:'River Crossing — Build the Algorithm',
+      h1:'🚣 River Crossing',
+      sub:'Get the wolf, the sheep and the lettuce across — without any snacking!',
+      homeNav:'🏠 Home',
+      goal:'Rules: the boat carries the farmer + <strong>one</strong> thing. Never leave 🐺&amp;🐑 or 🐑&amp;🥬 alone together. Solve it in 7 trips!',
+      trips:'Trips', yourAlg:'Your Algorithm', blocks:'Blocks',
+      hint:'Tap a block (or drag it) to add it. The farmer rows across carrying that one thing — or nothing.',
+      play:'▶ Play', step:'Step', reset:'↺ Reset', clear:'🗑 Clear Blocks', solve:'💡 Show Solution', resets:'Resets',
+      items:{farmer:'Farmer', wolf:'Wolf', sheep:'Sheep', lettuce:'Lettuce'},
+      take:n=>'Take '+n, crossAlone:'Cross alone',
+      emptyHint:'👆 Tap a block (or drag it here) to build your plan',
+      addFirst:'Add some blocks first!',
+      notOnSidePlay:(s,n)=>'⛔ Step '+s+': the '+n.toLowerCase()+" isn't on the farmer's side to take. Fix your plan!",
+      notOnSideStep:(s,n)=>'⛔ Step '+s+': the '+n.toLowerCase()+" isn't on the farmer's side.",
+      disaster:{wolfSheep:'the wolf ate the sheep! 🐺🐑', sheepLettuce:'the sheep ate the lettuce! 🐑🥬'},
+      ohNoPlay:d=>'💥 Oh no — '+d+' Try a different plan.',
+      ohNoStep:d=>'💥 Oh no — '+d+' Reset and rethink.',
+      solvedPlay:n=>'🎉 Everyone crossed safely in '+n+' trip'+(n===1?'':'s')+'!',
+      notAcross:"Program finished, but not everyone is across yet. Keep trying! 🚣",
+      solvedStep:'🎉 Everyone across — nicely stepped!',
+      endNotAll:'Reached the end — not everyone across yet.',
+      endOfProg:'End of program. Press Reset to run again.'
+    },
+    pt: {
+      docTitle:'Travessia do Rio — Constrói o Algoritmo',
+      h1:'🚣 Travessia do Rio',
+      sub:'Leva o lobo, a ovelha e a alface para o outro lado — sem ninguém ser comido!',
+      homeNav:'🏠 Início',
+      goal:'Regras: o barco leva o agricultor + <strong>uma</strong> coisa. Nunca deixes 🐺&amp;🐑 ou 🐑&amp;🥬 sozinhos juntos. Resolve em 7 viagens!',
+      trips:'Viagens', yourAlg:'O Teu Algoritmo', blocks:'Blocos',
+      hint:'Toca num bloco (ou arrasta-o) para o adicionar. O agricultor rema para o outro lado levando essa única coisa — ou nada.',
+      play:'▶ Play', step:'Passo', reset:'↺ Reiniciar', clear:'🗑 Limpar Blocos', solve:'💡 Ver Solução', resets:'Reinícios',
+      items:{farmer:'Agricultor', wolf:'Lobo', sheep:'Ovelha', lettuce:'Alface'},
+      take:n=>'Levar '+n, crossAlone:'Atravessar sozinho',
+      emptyHint:'👆 Toca num bloco (ou arrasta-o para aqui) para construir o teu plano',
+      addFirst:'Adiciona alguns blocos primeiro!',
+      notOnSidePlay:(s,n)=>'⛔ Passo '+s+': não podes levar «'+n+'» — não está do lado do agricultor. Corrige o teu plano!',
+      notOnSideStep:(s,n)=>'⛔ Passo '+s+': não podes levar «'+n+'» — não está do lado do agricultor.',
+      disaster:{wolfSheep:'o lobo comeu a ovelha! 🐺🐑', sheepLettuce:'a ovelha comeu a alface! 🐑🥬'},
+      ohNoPlay:d=>'💥 Oh não — '+d+' Tenta um plano diferente.',
+      ohNoStep:d=>'💥 Oh não — '+d+' Reinicia e repensa.',
+      solvedPlay:n=>'🎉 Todos atravessaram em segurança em '+n+' viagem'+(n===1?'':'s')+'!',
+      notAcross:"O programa terminou, mas ainda não estão todos do outro lado. Continua a tentar! 🚣",
+      solvedStep:'🎉 Todos do outro lado — bem feito, passo a passo!',
+      endNotAll:'Chegaste ao fim — ainda não estão todos do outro lado.',
+      endOfProg:'Fim do programa. Carrega em Reiniciar para correr outra vez.'
+    }
+  };
+  let LANG = 'en';
+  let T = I18N.en;
+
+  let state = {...START};
+  let program = [];
+  let tok = {};
+  let running = false;
+  let stepPc = 0;
+  let resetCount = 0;
+
+  const bankL = document.getElementById('bankL');
+  const bankR = document.getElementById('bankR');
+  const boatEl= document.getElementById('boat');
+  const dropEl= document.getElementById('drop');
+  const countEl=document.getElementById('count');
+  const msgEl = document.getElementById('msg');
+
+  /* ---- tokens ---- */
+  function buildTokens(){
+    ITEMS.forEach(k=>{
+      const el = document.createElement('div');
+      el.className = 'tok ' + k;
+      el.innerHTML = '<span class="emoji">'+EMOJI[k]+'</span><span class="tlabel">'+T.items[k]+'</span>';
+      tok[k] = el;
+    });
+  }
+  function positionBoat(){ boatEl.classList.toggle('right', state.farmer==='R'); }
+  function renderScene(){
+    ITEMS.forEach(k=>{ (state[k]==='L'?bankL:bankR).appendChild(tok[k]); });
+    positionBoat();
+  }
+
+  /* ---- engine ---- */
+  function validate(act){
+    if(act==='alone') return {ok:true};
+    return state[act]===state.farmer ? {ok:true} : {ok:false};
+  }
+  function disaster(s){
+    const other = s.farmer==='L' ? 'R' : 'L';     // the unsupervised bank
+    const at = k => s[k]===other;
+    if(at('wolf') && at('sheep'))    return {key:'wolfSheep', pair:['wolf','sheep']};
+    if(at('sheep') && at('lettuce')) return {key:'sheepLettuce', pair:['sheep','lettuce']};
+    return null;
+  }
+  function isWin(){ return ITEMS.every(k=>state[k]==='R'); }
+
+  const wait = ms => new Promise(r=>setTimeout(r,ms));
+  async function cross(act){
+    // board the boat (which sits on the farmer's current side)
+    boatEl.appendChild(tok.farmer);
+    if(act!=='alone') boatEl.appendChild(tok[act]);
+    await wait(320);
+    // slide to the far side
+    const to = state.farmer==='L' ? 'R' : 'L';
+    boatEl.classList.toggle('right', to==='R');
+    await wait(780);
+    // disembark
+    state.farmer = to;
+    if(act!=='alone') state[act] = to;
+    renderScene();
+    await wait(260);
+  }
+  function flashDead(d){ d.pair.forEach(k=>{ tok[k].classList.add('bad'); setTimeout(()=>tok[k].classList.remove('bad'),1200); }); }
+
+  /* ---- program UI ---- */
+  function renderProgram(run=-1){
+    dropEl.innerHTML='';
+    if(!program.length){ dropEl.classList.add('empty-hint');
+      dropEl.innerHTML='<div>'+T.emptyHint+'</div>'; return; }
+    dropEl.classList.remove('empty-hint');
+    program.forEach((act,i)=>{
+      const s=document.createElement('div');
+      s.className='step '+act+(i===run?' run':'');
+      s.draggable=true; s.dataset.index=i;
+      const text = act==='alone' ? T.crossAlone : T.take(T.items[act]);
+      s.innerHTML='<span class="idx">'+(i+1)+'</span><span class="lbl">'+EMOJI[act==='alone'?'farmer':act]+' '+text+'</span>'+
+        '<button class="mv" title="Up" data-up="'+i+'"'+(i===0?' disabled':'')+'>↑</button>'+
+        '<button class="mv" title="Down" data-down="'+i+'"'+(i===program.length-1?' disabled':'')+'>↓</button>'+
+        '<button class="x" title="Remove" data-del="'+i+'">✕</button>';
+      dropEl.appendChild(s);
+    });
+  }
+  function showMsg(t,type){ msgEl.className='msg show '+type; msgEl.textContent=t; }
+  function clearMsg(){ msgEl.className='msg'; }
+  function setCount(n){ countEl.textContent=n; }
+  function resetScene(){ state={...START}; renderScene(); clearMsg(); setCount(0); }
+  function setRunning(on){ running=on; document.getElementById('btnPlay').disabled=on; document.getElementById('btnStep').disabled=on; }
+
+  /* ---- run ---- */
+  async function play(){
+    if(running) return;
+    if(!program.length){ showMsg(T.addFirst,'info'); return; }
+    resetScene(); setRunning(true);
+    let trips=0;
+    for(let i=0;i<program.length;i++){
+      renderProgram(i);
+      const act=program[i];
+      if(!validate(act).ok){
+        showMsg(T.notOnSidePlay(i+1, T.items[act]),'err');
+        setRunning(false); return;
+      }
+      await cross(act);
+      trips++; setCount(trips);
+      const d=disaster(state);
+      if(d){ showMsg(T.ohNoPlay(T.disaster[d.key]),'err'); flashDead(d); setRunning(false); return; }
+      if(isWin()){ renderProgram(-1); showMsg(T.solvedPlay(trips),'ok'); setRunning(false); return; }
+    }
+    renderProgram(-1);
+    if(!isWin()) showMsg(T.notAcross,'info');
+    setRunning(false);
+  }
+  async function stepOnce(){
+    if(running) return;
+    if(!program.length){ showMsg(T.addFirst,'info'); return; }
+    if(stepPc===0) resetScene();
+    if(stepPc>=program.length){ showMsg(T.endOfProg,'info'); return; }
+    setRunning(true);
+    const i=stepPc, act=program[i]; renderProgram(i);
+    if(!validate(act).ok){ showMsg(T.notOnSideStep(i+1, T.items[act]),'err'); stepPc=0; setRunning(false); return; }
+    await cross(act); setCount(i+1);
+    const d=disaster(state);
+    if(d){ showMsg(T.ohNoStep(T.disaster[d.key]),'err'); flashDead(d); stepPc=0; setRunning(false); return; }
+    stepPc++;
+    if(isWin()){ showMsg(T.solvedStep,'ok'); stepPc=0; }
+    else if(stepPc>=program.length){ showMsg(T.endNotAll,'info'); }
+    setRunning(false);
+  }
+
+  /* ---- drag & drop + tap ---- */
+  const paletteEl=document.getElementById('palette');
+  paletteEl.addEventListener('dragstart', e=>{ const b=e.target.closest('.block'); if(!b) return;
+    e.dataTransfer.setData('text/plain', JSON.stringify({src:'palette', act:b.dataset.act})); });
+  paletteEl.addEventListener('click', e=>{ const b=e.target.closest('.block'); if(!b) return;
+    program.push(b.dataset.act); stepPc=0; renderProgram(); clearMsg(); });
+  dropEl.addEventListener('dragstart', e=>{ const s=e.target.closest('.step'); if(!s) return;
+    e.dataTransfer.setData('text/plain', JSON.stringify({src:'reorder', index:+s.dataset.index})); });
+  const ws=document.getElementById('workspace');
+  ['dragenter','dragover'].forEach(ev=>dropEl.addEventListener(ev,e=>{ e.preventDefault(); ws.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(ev=>dropEl.addEventListener(ev,()=>ws.classList.remove('dragover')));
+  dropEl.addEventListener('drop', e=>{ e.preventDefault();
+    let d; try{ d=JSON.parse(e.dataTransfer.getData('text/plain')); }catch(_){ return; }
+    const t=e.target.closest('.step'); const di=t?+t.dataset.index:program.length;
+    if(d.src==='palette'){ program.splice(di,0,d.act); }
+    else if(d.src==='reorder'){ const [m]=program.splice(d.index,1); const adj=d.index<di?di-1:di; program.splice(adj,0,m); }
+    stepPc=0; renderProgram();
+  });
+  dropEl.addEventListener('click', e=>{ const d=e.target.dataset;
+    if(d.del!==undefined){ program.splice(+d.del,1); }
+    else if(d.up!==undefined){ const i=+d.up; if(i>0)[program[i-1],program[i]]=[program[i],program[i-1]]; }
+    else if(d.down!==undefined){ const i=+d.down; if(i<program.length-1)[program[i+1],program[i]]=[program[i],program[i+1]]; }
+    else return;
+    stepPc=0; renderProgram();
+  });
+
+  /* ---- buttons ---- */
+  function bumpReset(){ resetCount++; document.getElementById('resetNum').textContent=resetCount;
+    if(resetCount>=SOLVE_AFTER) document.getElementById('btnSolve').style.display=''; }
+  document.getElementById('btnPlay').addEventListener('click', play);
+  document.getElementById('btnStep').addEventListener('click', stepOnce);
+  document.getElementById('btnResetBoard').addEventListener('click', ()=>{ if(running) return; stepPc=0; resetScene(); renderProgram(); bumpReset(); });
+  document.getElementById('btnClear').addEventListener('click', ()=>{ if(running) return; program=[]; stepPc=0; renderProgram(); clearMsg(); bumpReset(); });
+  document.getElementById('btnSolve').addEventListener('click', ()=>{ if(running) return; program=SOLUTION.slice(); stepPc=0; renderProgram(); play(); });
+
+  /* ---- language ---- */
+  const langSel = document.getElementById('lang');
+  function applyLang(lang){
+    LANG = I18N[lang] ? lang : 'en';
+    T = I18N[LANG];
+    document.documentElement.lang = LANG;
+    document.title = T.docTitle;
+    document.querySelectorAll('[data-i18n]').forEach(el=>{
+      const k = el.getAttribute('data-i18n');
+      if(T[k] != null) el.innerHTML = T[k];
+    });
+    ITEMS.forEach(k=>{ if(tok[k]){ const l=tok[k].querySelector('.tlabel'); if(l) l.textContent=T.items[k]; } });
+    document.querySelectorAll('#palette .block').forEach(b=>{
+      const a=b.dataset.act;
+      b.textContent = a==='alone' ? '🚣 '+T.crossAlone : EMOJI[a]+' '+T.take(T.items[a]);
+    });
+    document.getElementById('resetNum').textContent = resetCount;
+    renderProgram();
+    try{ localStorage.setItem('lang', lang); }catch(_){}
+    langSel.value = LANG;
+  }
+  langSel.addEventListener('change', e=> applyLang(e.target.value));
+
+  /* ---- init ---- */
+  buildTokens();
+  renderScene();
+  let savedLang; try{ savedLang = localStorage.getItem('lang'); }catch(_){}
+  applyLang(savedLang || ((navigator.language||'').toLowerCase().startsWith('pt') ? 'pt' : 'en'));
+})();
+</script>
+</body>
+</html>
